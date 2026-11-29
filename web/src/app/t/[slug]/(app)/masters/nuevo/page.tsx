@@ -58,7 +58,7 @@ export default async function NuevoMasterPage({
 
       {!isTerminal49Configured && (
         <Notice
-          info="El tracking automático está en modo manual. Para activar el tracking con Terminal49, configura TRACKING_PROVIDER=terminal49 y TERMINAL49_API_KEY en las variables de entorno."
+          info="El tracking automático no está disponible. Contacta al administrador del sistema para activarlo."
         />
       )}
 

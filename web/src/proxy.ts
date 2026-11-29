@@ -49,6 +49,8 @@ export async function proxy(request: NextRequest) {
   // Subdominio de empresa → reescribe a /t/<slug>/… e inyecta el nonce.
   const reqHeaders = new Headers(request.headers);
   reqHeaders.set("x-nonce", nonce);
+  // Inyectar slug para que tenantFromHost() funcione en routing por path (Vercel Hobby).
+  reqHeaders.set("x-tenant-slug", slug ?? slugFromPath ?? "");
   const target = slug ? request.nextUrl.clone() : null;
   if (target && slug) target.pathname = `/t/${slug}${pathname === "/" ? "" : pathname}`;
 

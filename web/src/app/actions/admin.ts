@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { CreateTenantSchema } from "@/lib/schemas/tenant.schema";
 import { errUrl, okUrl } from "@/lib/messages";
 import { isReservedSlug } from "@/lib/reserved-slugs";
@@ -23,11 +24,24 @@ export async function createTenant(formData: FormData) {
 
   const { slug, name, country, owner_email } = parsed.data;
 
-  // Doble verificación: el trigger de BD también lo comprueba, pero este error es más legible.
   if (isReservedSlug(slug)) redirect(errUrl("/admin", "slug_reservado"));
 
+  // Verificar que el usuario autenticado es superadmin antes de usar service_role
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_create_tenant", {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(errUrl("/admin", "error_generico"));
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_superadmin")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile?.is_superadmin) redirect(errUrl("/admin", "error_generico"));
+
+  // Usar admin client (service_role) para llamar la función privilegiada
+  const adminClient = createAdminClient();
+  const { error } = await adminClient.rpc("admin_create_tenant", {
     _slug: slug,
     _name: name,
     _country: country,

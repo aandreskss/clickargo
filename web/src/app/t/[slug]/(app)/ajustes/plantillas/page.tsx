@@ -4,15 +4,18 @@ import { decode }         from "@/lib/messages";
 import { updateDocumentTemplate } from "@/app/actions/documents";
 import { PageHeader, Card, Field, Button, Notice, Tabs } from "@/components/ui";
 
-const AJUSTES_TABS = [
-  { value: "empresa",     label: "Empresa",     href: "/ajustes/empresa"     },
-  { value: "numeracion",  label: "Numeración",  href: "/ajustes/numeracion"  },
-  { value: "equipo",      label: "Equipo",      href: "/ajustes/equipo"      },
-  { value: "cargos",      label: "Cargos",      href: "/ajustes/cargos"      },
-  { value: "integracion",    label: "Integración",    href: "/ajustes/integracion"    },
-  { value: "plantillas",     label: "Plantillas",     href: "/ajustes/plantillas"     },
-  { value: "notificaciones", label: "Notificaciones", href: "/ajustes/notificaciones" },
-];
+function ajustesTabs(slug: string) {
+  return [
+    { value: "empresa",        label: "Empresa",        href: `/t/${slug}/ajustes/empresa`        },
+    { value: "numeracion",     label: "Numeración",     href: `/t/${slug}/ajustes/numeracion`     },
+    { value: "equipo",         label: "Equipo",         href: `/t/${slug}/ajustes/equipo`         },
+    { value: "cargos",         label: "Cargos",         href: `/t/${slug}/ajustes/cargos`         },
+    { value: "integracion",    label: "Integración",    href: `/t/${slug}/ajustes/integracion`    },
+    { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
+    { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },
+    { value: "importar",       label: "Importar",       href: `/t/${slug}/ajustes/importar`       },
+  ];
+}
 
 type TemplateKind = "quote" | "arrival_notice" | "pre_invoice";
 
@@ -26,9 +29,11 @@ const KINDS: TemplateKind[] = ["quote", "arrival_notice", "pre_invoice"];
 
 const DEFAULT_CONFIG = { show_logo: true, footer_text: "", terms_text: "", primary_color: "#1D4ED8" };
 
-export default async function AjustesPlantillas({ searchParams }: {
+export default async function AjustesPlantillas({ searchParams, params }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
+  params: Promise<{ slug: string }>;
 }) {
+  const { slug } = await params;
   const { ok, error } = await searchParams;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
@@ -63,7 +68,7 @@ export default async function AjustesPlantillas({ searchParams }: {
   return (
     <div className="space-y-6">
       <PageHeader title="Ajustes" />
-      <Tabs tabs={AJUSTES_TABS} active="plantillas" />
+      <Tabs tabs={ajustesTabs(slug)} active="plantillas" />
       <Notice error={decode(error)} info={decode(ok)} />
 
       <div className="space-y-4">

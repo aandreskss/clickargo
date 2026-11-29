@@ -10,10 +10,19 @@ const ROOT = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000").split(":"
  * Devuelve null si la petición no llega desde un subdominio de empresa válido.
  */
 export async function tenantFromHost() {
-  const host = (await headers()).get("host") ?? "";
-  const hostname = host.split(":")[0].toLowerCase();
-  if (!hostname.endsWith(`.${ROOT}`)) return null;
-  const slug = hostname.slice(0, -(ROOT.length + 1));
+  const headersList = await headers();
+  const host        = headersList.get("host") ?? "";
+  const hostname    = host.split(":")[0].toLowerCase();
+
+  let slug: string | null = null;
+  if (hostname.endsWith(`.${ROOT}`)) {
+    // Routing por subdominio (producción con wildcard domain).
+    slug = hostname.slice(0, -(ROOT.length + 1)) || null;
+  } else {
+    // Routing por path /t/{slug}/… (Vercel Hobby): proxy.ts inyecta el slug.
+    slug = headersList.get("x-tenant-slug") || null;
+  }
+
   if (!slug) return null;
   const supabase = await createClient();
   const { data } = await supabase.rpc("tenant_by_slug", { _slug: slug });

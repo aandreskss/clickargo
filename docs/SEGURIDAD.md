@@ -38,9 +38,17 @@ Toda función con este modificador debe:
 | Función | Propósito | Quién puede llamarla |
 |---------|-----------|----------------------|
 | `public.tenant_by_slug(text)` | Resolver empresa desde subdominio | `anon`, `authenticated` |
+| `public.get_tracking_shipment(text, text)` | Portal público de seguimiento | `anon`, `authenticated` |
 | `public.next_number(uuid, text, text)` | Numeración atómica de documentos | `authenticated` (solo miembros) |
-| `public.admin_create_tenant(text, text, char, text)` | Crear empresa nueva | `authenticated` (solo superadmin) |
-| `public.search_accounts(uuid, text, text, int)` | Búsqueda parametrizada de cuentas | `authenticated` (solo miembros) |
+| `public.admin_create_tenant(text, text, char, text)` | Crear empresa nueva | **Solo service_role** (revocado de `authenticated` en 0037) |
+| `public.seed_stage_definitions(uuid)` | Sembrar etapas iniciales | **Solo service_role** (revocado de `authenticated` en 0037) |
+| `public.convert_quote_to_shipment(uuid, uuid)` | Convertir cotización a embarque | `authenticated` con rol operativo (owner/admin/manager/operator/sales); viewer bloqueado |
+| `public.search_accounts(uuid, text, text, int)` | Búsqueda parametrizada de cuentas | `authenticated` (solo miembros); ILIKE escapado; cap 100 |
+| `public.search_quotes(uuid, text, text, int)` | Búsqueda parametrizada de cotizaciones | `authenticated` (solo miembros); ILIKE escapado; cap 100 |
+| `public.search_shipments(uuid, text, text, text, text, text, int)` | Búsqueda parametrizada de embarques | `authenticated` (solo miembros); ILIKE escapado; cap 100 |
+| `public.search_masters(uuid, text, text, int)` | Búsqueda parametrizada de masters | `authenticated` (solo miembros); ILIKE escapado; cap 100 |
+
+**ITBIS fijo al 18%:** Las vistas `quote_totals` y los cálculos de cotizaciones usan 0.18 fijo hasta **CIERRE 3**, cuando se extraerá de `charge_types`. El valor es correcto para los tipos de cargo actuales de Box To Go. Ver migración `0036_security_views.sql`.
 
 ### Funciones privadas SECURITY DEFINER
 | Función | Propósito |
@@ -75,11 +83,14 @@ Toda función con este modificador debe:
 La clave `SUPABASE_SERVICE_ROLE_KEY` **solo puede** usarse en `src/lib/supabase/admin.ts`.
 
 **Usos permitidos** (actualizar esta lista antes de añadir cualquier otro):
-- *(ninguno todavía)*
+1. `src/app/actions/admin.ts → createTenant`: crea empresa nueva; verifica `is_superadmin` con cliente authenticated ANTES de crear el admin client.
+2. `src/app/actions/team.ts`: revoca sesiones al desactivar/cambiar rol de miembro.
+3. `src/app/api/tracking/[provider]/route.ts`: webhook de tracking (no hay sesión de usuario; autenticado con HMAC-SHA256).
+4. `src/app/api/cron/tracking/route.ts`: cron de tracking (autenticado con `Bearer CRON_SECRET`).
 
 **Prohibido:**
 - Variables `NEXT_PUBLIC_*` para service_role.
-- Importar `admin.ts` desde componentes, páginas o Server Actions de usuario.
+- Importar `admin.ts` desde componentes, páginas o Server Actions de usuario sin verificación previa de `is_superadmin`.
 - La regla ESLint `no-restricted-imports` refuerza esto automáticamente.
 
 ### Rotación de claves
@@ -164,9 +175,23 @@ Tabla append-only para auditar acciones sensibles. Solo triggers y funciones `SE
 
 ## Archivos y Storage
 
-- Bucket privado bajo `/{tenant_id}/…`.
-- URLs firmadas con TTL corto (pendiente de implementar cuando se use Storage).
-- Lista blanca de tipos MIME y tamaño máximo (pendiente).
+Configurado en migración `0038_storage_policies.sql`:
+
+| Bucket | Tamaño máximo | Tipos MIME | SELECT | INSERT/UPDATE | DELETE |
+|--------|---------------|------------|--------|---------------|--------|
+| `documents` | 20 MB | PDF, JPEG, PNG, WEBP | Miembros activos | Roles operativos (no viewer, no customer) | owner/admin/manager |
+| `tenant-assets` | 2 MB | JPEG, PNG, GIF, WEBP | Todos authenticated | owner/admin | owner/admin |
+
+**SVG excluido** de ambos buckets por riesgo XSS al renderizar en `<img>`.
+
+**Proceso de aprobación de documentos (`scan_status`):**
+- `pending`: estado inicial para cualquier documento subido.
+- `clean`: marcado automáticamente por el trigger `documents_auto_approve` (migración 0037) si el usuario tiene rol operativo (`owner`, `admin`, `manager`, `operator`, `finance`, `sales`).
+- `quarantined`: reservado para cuando se integre antivirus externo (CIERRE 3 o posterior).
+- El portal del cliente nunca muestra documentos en estado `pending` ni `quarantined`.
+- Cada DELETE en `storage.objects` debe insertarse en `security_events` desde la Server Action (`actions/documents.ts → deleteDocument`).
+
+**URLs firmadas:** TTL corto (30 segundos para logos, 60 segundos para documentos de embarque).
 
 ---
 
@@ -188,6 +213,30 @@ Ante un incidente (clave expuesta, acceso no autorizado, etc.):
 
 ---
 
+## Supabase Security Advisor — hallazgos aceptados (CIERRE 2)
+
+Ejecutar en Supabase Dashboard → Security Advisor después de aplicar las migraciones 0036–0038.
+Registrar aquí cada WARN o ERROR junto a su justificación antes de desplegar a producción.
+
+| Hallazgo | Tabla/Función | Estado | Justificación |
+|----------|---------------|--------|---------------|
+| *(pendiente de ejecutar advisor en producción)* | — | Pendiente | — |
+
+**Proceso:**
+1. Aplicar migraciones 0036–0038 en staging: `supabase db push`.
+2. Ejecutar Security Advisor en Supabase Dashboard.
+3. Resolver todos los ERROR sin excepción.
+4. Para cada WARN: corregir o documentar justificación en la tabla anterior.
+5. Repetir hasta cero ERROR y cero WARN sin justificación.
+
+**Auth requerido (manual en Supabase Dashboard):**
+- Auth → Settings → Security → Leaked password protection: **Habilitado**
+- Auth → Settings → Password → Minimum length: **12**
+- Auth → Settings → Auth → Email confirmation: **Habilitado**
+- Auth → Settings → Security → MFA TOTP: **Habilitado** (el enforcement lo hace `proxy.ts`)
+
+---
+
 ## Checklist de seguridad por fase
 
 Antes de dar por terminada cualquier fase:
@@ -198,5 +247,7 @@ Antes de dar por terminada cualquier fase:
 - [ ] Sin secretos en el repositorio (`git grep -i "service_role\|anon_key\|secret"`).
 - [ ] Headers de seguridad presentes en las respuestas HTTP (incluye CSP con nonce).
 - [ ] Mensajes de error al cliente son **códigos** (no texto libre).
-- [ ] `supabase/tests/00_rls_completeness.sql` pasa sin errores.
+- [ ] `supabase/tests/T20_cierre2_views.sql` pasa sin errores.
+- [ ] `supabase/tests/T21_cierre2_functions.sql` pasa sin errores.
 - [ ] `node scripts/check-bundle-secrets.mjs` sin hallazgos.
+- [ ] `git grep SUPABASE_SERVICE_ROLE_KEY -- 'web/src/**/*.tsx'` → sin resultados.

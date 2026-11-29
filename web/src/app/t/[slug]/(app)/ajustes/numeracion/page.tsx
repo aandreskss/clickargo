@@ -4,15 +4,18 @@ import { decode } from "@/lib/messages";
 import { updateCounter } from "@/app/actions/settings";
 import { PageHeader, Card, Field, Button, Notice, Tabs, Table, Td } from "@/components/ui";
 
-const AJUSTES_TABS = [
-  { value: "empresa",     label: "Empresa",     href: "/ajustes/empresa"     },
-  { value: "numeracion",  label: "Numeración",  href: "/ajustes/numeracion"  },
-  { value: "equipo",      label: "Equipo",      href: "/ajustes/equipo"      },
-  { value: "cargos",      label: "Cargos",      href: "/ajustes/cargos"      },
-  { value: "integracion",    label: "Integración",    href: "/ajustes/integracion"    },
-  { value: "plantillas",     label: "Plantillas",     href: "/ajustes/plantillas"     },
-  { value: "notificaciones", label: "Notificaciones", href: "/ajustes/notificaciones" },
-];
+function ajustesTabs(slug: string) {
+  return [
+    { value: "empresa",        label: "Empresa",        href: `/t/${slug}/ajustes/empresa`        },
+    { value: "numeracion",     label: "Numeración",     href: `/t/${slug}/ajustes/numeracion`     },
+    { value: "equipo",         label: "Equipo",         href: `/t/${slug}/ajustes/equipo`         },
+    { value: "cargos",         label: "Cargos",         href: `/t/${slug}/ajustes/cargos`         },
+    { value: "integracion",    label: "Integración",    href: `/t/${slug}/ajustes/integracion`    },
+    { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
+    { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },
+    { value: "importar",       label: "Importar",       href: `/t/${slug}/ajustes/importar`       },
+  ];
+}
 
 const COUNTER_DEFS = [
   { key: "quotes",     label: "Cotizaciones",  defaultPrefix: "COT-" },
@@ -20,9 +23,11 @@ const COUNTER_DEFS = [
   { key: "prefactura", label: "Prefacturas",   defaultPrefix: "PF-"  },
 ] as const;
 
-export default async function AjustesNumeracion({ searchParams }: {
+export default async function AjustesNumeracion({ searchParams, params }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
+  params: Promise<{ slug: string }>;
 }) {
+  const { slug } = await params;
   const { ok, error } = await searchParams;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
@@ -40,7 +45,7 @@ export default async function AjustesNumeracion({ searchParams }: {
         title="Ajustes"
         subtitle="Configura el prefijo y el próximo número para cada tipo de documento."
       />
-      <Tabs tabs={AJUSTES_TABS} active="numeracion" />
+      <Tabs tabs={ajustesTabs(slug)} active="numeracion" />
       <Notice error={decode(error)} info={decode(ok)} />
 
       <Card className="p-0">

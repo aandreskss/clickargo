@@ -4,16 +4,18 @@ import { decode } from "@/lib/messages";
 import { updateTenantSettings, uploadLogo } from "@/app/actions/settings";
 import { PageHeader, Card, Field, Select, Button, Notice, Tabs } from "@/components/ui";
 
-const AJUSTES_TABS = [
-  { value: "empresa",        label: "Empresa",        href: "/ajustes/empresa"        },
-  { value: "numeracion",     label: "Numeración",     href: "/ajustes/numeracion"     },
-  { value: "equipo",         label: "Equipo",         href: "/ajustes/equipo"         },
-  { value: "cargos",         label: "Cargos",         href: "/ajustes/cargos"         },
-  { value: "integracion",    label: "Integración",    href: "/ajustes/integracion"    },
-  { value: "plantillas",     label: "Plantillas",     href: "/ajustes/plantillas"     },
-  { value: "notificaciones", label: "Notificaciones", href: "/ajustes/notificaciones" },
-  { value: "importar",       label: "Importar",       href: "/ajustes/importar"       },
-];
+function ajustesTabs(slug: string) {
+  return [
+    { value: "empresa",        label: "Empresa",        href: `/t/${slug}/ajustes/empresa`        },
+    { value: "numeracion",     label: "Numeración",     href: `/t/${slug}/ajustes/numeracion`     },
+    { value: "equipo",         label: "Equipo",         href: `/t/${slug}/ajustes/equipo`         },
+    { value: "cargos",         label: "Cargos",         href: `/t/${slug}/ajustes/cargos`         },
+    { value: "integracion",    label: "Integración",    href: `/t/${slug}/ajustes/integracion`    },
+    { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
+    { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },
+    { value: "importar",       label: "Importar",       href: `/t/${slug}/ajustes/importar`       },
+  ];
+}
 
 const CURRENCIES = [
   { value: "DOP", label: "DOP – Peso dominicano" },
@@ -21,10 +23,12 @@ const CURRENCIES = [
   { value: "EUR", label: "EUR – Euro"              },
 ] as const;
 
-export default async function AjustesEmpresa({ searchParams }: {
+export default async function AjustesEmpresa({ searchParams, params }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
+  params: Promise<{ slug: string }>;
 }) {
   const { ok, error } = await searchParams;
+  const { slug }      = await params;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
 
@@ -37,7 +41,7 @@ export default async function AjustesEmpresa({ searchParams }: {
   return (
     <div className="space-y-6">
       <PageHeader title="Ajustes" />
-      <Tabs tabs={AJUSTES_TABS} active="empresa" />
+      <Tabs tabs={ajustesTabs(slug)} active="empresa" />
       <Notice error={decode(error)} info={decode(ok)} />
 
       {/* ── Datos de la empresa ── */}

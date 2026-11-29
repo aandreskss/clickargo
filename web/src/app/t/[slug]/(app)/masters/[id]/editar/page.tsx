@@ -73,7 +73,7 @@ export default async function EditarMasterPage({
 
       {!isTerminal49Configured && (
         <Notice
-          info="El tracking automático está en modo manual. Para activar Terminal49, configura las variables de entorno correspondientes."
+          info="El tracking automático no está disponible. Contacta al administrador del sistema para activarlo."
         />
       )}
 

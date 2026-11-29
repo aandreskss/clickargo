@@ -4,15 +4,18 @@ import { decode } from "@/lib/messages";
 import { upsertNotificationPreferences } from "@/app/actions/portal";
 import { PageHeader, Card, Button, Notice, Tabs, EmptyState, Table, Td, Tr } from "@/components/ui";
 
-const AJUSTES_TABS = [
-  { value: "empresa",        label: "Empresa",        href: "/ajustes/empresa"        },
-  { value: "numeracion",     label: "Numeración",     href: "/ajustes/numeracion"     },
-  { value: "equipo",         label: "Equipo",         href: "/ajustes/equipo"         },
-  { value: "cargos",         label: "Cargos",         href: "/ajustes/cargos"         },
-  { value: "integracion",    label: "Integración",    href: "/ajustes/integracion"    },
-  { value: "plantillas",     label: "Plantillas",     href: "/ajustes/plantillas"     },
-  { value: "notificaciones", label: "Notificaciones", href: "/ajustes/notificaciones" },
-];
+function ajustesTabs(slug: string) {
+  return [
+    { value: "empresa",        label: "Empresa",        href: `/t/${slug}/ajustes/empresa`        },
+    { value: "numeracion",     label: "Numeración",     href: `/t/${slug}/ajustes/numeracion`     },
+    { value: "equipo",         label: "Equipo",         href: `/t/${slug}/ajustes/equipo`         },
+    { value: "cargos",         label: "Cargos",         href: `/t/${slug}/ajustes/cargos`         },
+    { value: "integracion",    label: "Integración",    href: `/t/${slug}/ajustes/integracion`    },
+    { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
+    { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },
+    { value: "importar",       label: "Importar",       href: `/t/${slug}/ajustes/importar`       },
+  ];
+}
 
 const EVENT_KINDS = [
   { kind: "stage_changed",  label: "Cambio de etapa"             },
@@ -22,9 +25,12 @@ const EVENT_KINDS = [
 
 export default async function AjustesNotificaciones({
   searchParams,
+  params,
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
+  params: Promise<{ slug: string }>;
 }) {
+  const { slug } = await params;
   const { ok, error } = await searchParams;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
@@ -50,7 +56,7 @@ export default async function AjustesNotificaciones({
   return (
     <div className="space-y-6">
       <PageHeader title="Notificaciones" />
-      <Tabs tabs={AJUSTES_TABS} active="notificaciones" />
+      <Tabs tabs={ajustesTabs(slug)} active="notificaciones" />
       <Notice info={decode(ok)} error={decode(error)} />
 
       {(accounts ?? []).length === 0 ? (

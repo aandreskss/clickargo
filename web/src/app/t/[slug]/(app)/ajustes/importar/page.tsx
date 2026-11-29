@@ -4,16 +4,18 @@ import { decode } from "@/lib/messages";
 import { uploadCsv } from "@/app/actions/import";
 import { PageHeader, Card, Button, Notice, Stepper, Tabs } from "@/components/ui";
 
-const AJUSTES_TABS = [
-  { value: "empresa",        label: "Empresa",        href: "/ajustes/empresa"        },
-  { value: "numeracion",     label: "Numeración",     href: "/ajustes/numeracion"     },
-  { value: "equipo",         label: "Equipo",         href: "/ajustes/equipo"         },
-  { value: "cargos",         label: "Cargos",         href: "/ajustes/cargos"         },
-  { value: "integracion",    label: "Integración",    href: "/ajustes/integracion"    },
-  { value: "plantillas",     label: "Plantillas",     href: "/ajustes/plantillas"     },
-  { value: "notificaciones", label: "Notificaciones", href: "/ajustes/notificaciones" },
-  { value: "importar",       label: "Importar",       href: "/ajustes/importar"       },
-];
+function ajustesTabs(slug: string) {
+  return [
+    { value: "empresa",        label: "Empresa",        href: `/t/${slug}/ajustes/empresa`        },
+    { value: "numeracion",     label: "Numeración",     href: `/t/${slug}/ajustes/numeracion`     },
+    { value: "equipo",         label: "Equipo",         href: `/t/${slug}/ajustes/equipo`         },
+    { value: "cargos",         label: "Cargos",         href: `/t/${slug}/ajustes/cargos`         },
+    { value: "integracion",    label: "Integración",    href: `/t/${slug}/ajustes/integracion`    },
+    { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
+    { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },
+    { value: "importar",       label: "Importar",       href: `/t/${slug}/ajustes/importar`       },
+  ];
+}
 
 const WIZARD_STEPS = [
   { label: "Archivo" },
@@ -25,9 +27,12 @@ const WIZARD_STEPS = [
 
 export default async function ImportarPage({
   searchParams,
+  params,
 }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
+  params: Promise<{ slug: string }>;
 }) {
+  const { slug } = await params;
   const sp      = await searchParams;
   const supabase = await createClient();
   const tenant  = await tenantFromHost();
@@ -55,7 +60,7 @@ export default async function ImportarPage({
   return (
     <div className="space-y-6">
       <PageHeader title="Ajustes" />
-      <Tabs tabs={AJUSTES_TABS} active="importar" />
+      <Tabs tabs={ajustesTabs(slug)} active="importar" />
       <Notice error={decode(sp.error)} info={decode(sp.ok)} />
 
       <Stepper steps={WIZARD_STEPS} current={0} />

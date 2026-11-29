@@ -11,15 +11,18 @@ import {
 } from "@/components/ui";
 import { ASSIGNABLE_ROLES, ROLE_LABELS, type Role } from "@/lib/permissions";
 
-const AJUSTES_TABS = [
-  { value: "empresa",     label: "Empresa",     href: "/ajustes/empresa"     },
-  { value: "numeracion",  label: "Numeración",  href: "/ajustes/numeracion"  },
-  { value: "equipo",      label: "Equipo",      href: "/ajustes/equipo"      },
-  { value: "cargos",      label: "Cargos",      href: "/ajustes/cargos"      },
-  { value: "integracion",    label: "Integración",    href: "/ajustes/integracion"    },
-  { value: "plantillas",     label: "Plantillas",     href: "/ajustes/plantillas"     },
-  { value: "notificaciones", label: "Notificaciones", href: "/ajustes/notificaciones" },
-];
+function ajustesTabs(slug: string) {
+  return [
+    { value: "empresa",        label: "Empresa",        href: `/t/${slug}/ajustes/empresa`        },
+    { value: "numeracion",     label: "Numeración",     href: `/t/${slug}/ajustes/numeracion`     },
+    { value: "equipo",         label: "Equipo",         href: `/t/${slug}/ajustes/equipo`         },
+    { value: "cargos",         label: "Cargos",         href: `/t/${slug}/ajustes/cargos`         },
+    { value: "integracion",    label: "Integración",    href: `/t/${slug}/ajustes/integracion`    },
+    { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
+    { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },
+    { value: "importar",       label: "Importar",       href: `/t/${slug}/ajustes/importar`       },
+  ];
+}
 
 type Member = {
   membership_id: string;
@@ -31,9 +34,11 @@ type Member = {
   is_active:     boolean;
 };
 
-export default async function AjustesEquipo({ searchParams }: {
+export default async function AjustesEquipo({ searchParams, params }: {
   searchParams: Promise<{ ok?: string; error?: string }>;
+  params: Promise<{ slug: string }>;
 }) {
+  const { slug } = await params;
   const { ok, error } = await searchParams;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
@@ -48,7 +53,7 @@ export default async function AjustesEquipo({ searchParams }: {
   return (
     <div className="space-y-6">
       <PageHeader title="Ajustes" />
-      <Tabs tabs={AJUSTES_TABS} active="equipo" />
+      <Tabs tabs={ajustesTabs(slug)} active="equipo" />
       <Notice error={decode(error)} info={decode(ok)} />
 
       {/* ── Invitar ── */}

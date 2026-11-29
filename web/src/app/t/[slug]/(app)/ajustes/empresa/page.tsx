@@ -5,13 +5,14 @@ import { updateTenantSettings, uploadLogo } from "@/app/actions/settings";
 import { PageHeader, Card, Field, Select, Button, Notice, Tabs } from "@/components/ui";
 
 const AJUSTES_TABS = [
-  { value: "empresa",     label: "Empresa",     href: "/ajustes/empresa"     },
-  { value: "numeracion",  label: "Numeración",  href: "/ajustes/numeracion"  },
-  { value: "equipo",      label: "Equipo",      href: "/ajustes/equipo"      },
-  { value: "cargos",      label: "Cargos",      href: "/ajustes/cargos"      },
+  { value: "empresa",        label: "Empresa",        href: "/ajustes/empresa"        },
+  { value: "numeracion",     label: "Numeración",     href: "/ajustes/numeracion"     },
+  { value: "equipo",         label: "Equipo",         href: "/ajustes/equipo"         },
+  { value: "cargos",         label: "Cargos",         href: "/ajustes/cargos"         },
   { value: "integracion",    label: "Integración",    href: "/ajustes/integracion"    },
   { value: "plantillas",     label: "Plantillas",     href: "/ajustes/plantillas"     },
   { value: "notificaciones", label: "Notificaciones", href: "/ajustes/notificaciones" },
+  { value: "importar",       label: "Importar",       href: "/ajustes/importar"       },
 ];
 
 const CURRENCIES = [

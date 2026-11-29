@@ -157,6 +157,18 @@ export const MSG = {
   enlace_generado:        "Enlace de seguimiento generado.",
   enlace_revocado:        "Enlace de seguimiento revocado.",
   prefs_guardadas:        "Preferencias de notificación guardadas.",
+  // importación CSV
+  import_lote_importado:         "Importación completada correctamente.",
+  import_lote_revertido:         "Importación deshecha. Los registros fueron eliminados.",
+  import_mapeo_guardado:         "Mapeo de columnas guardado.",
+  import_sin_permiso:            "Solo dueño o administrador puede importar datos.",
+  import_archivo_muy_grande:     "El archivo supera el límite de 10 MB.",
+  import_demasiadas_filas:       "El CSV supera el límite de 50 000 filas.",
+  import_tipo_invalido:          "Solo se permiten archivos CSV (.csv).",
+  import_lote_no_encontrado:     "Lote de importación no encontrado.",
+  import_lote_no_importado:      "Este lote no puede deshacerse (no está en estado 'importado').",
+  import_sin_datos:              "El CSV no contiene filas de datos.",
+  import_error_generico:         "No se pudo completar la importación. Inténtalo de nuevo.",
   // genérico
   sin_permiso_ajustes:           "Solo dueño o administrador puede acceder a los ajustes.",
   error_generico:                "No se pudo completar la acción. Inténtalo de nuevo.",

@@ -1,0 +1,164 @@
+import { createClient } from "@/lib/supabase/server";
+import { tenantFromHost } from "@/lib/tenant";
+import { decode } from "@/lib/messages";
+import { uploadCsv } from "@/app/actions/import";
+import { PageHeader, Card, Button, Notice, Stepper, Tabs } from "@/components/ui";
+
+const AJUSTES_TABS = [
+  { value: "empresa",        label: "Empresa",        href: "/ajustes/empresa"        },
+  { value: "numeracion",     label: "Numeración",     href: "/ajustes/numeracion"     },
+  { value: "equipo",         label: "Equipo",         href: "/ajustes/equipo"         },
+  { value: "cargos",         label: "Cargos",         href: "/ajustes/cargos"         },
+  { value: "integracion",    label: "Integración",    href: "/ajustes/integracion"    },
+  { value: "plantillas",     label: "Plantillas",     href: "/ajustes/plantillas"     },
+  { value: "notificaciones", label: "Notificaciones", href: "/ajustes/notificaciones" },
+  { value: "importar",       label: "Importar",       href: "/ajustes/importar"       },
+];
+
+const WIZARD_STEPS = [
+  { label: "Archivo" },
+  { label: "Columnas" },
+  { label: "Preview" },
+  { label: "Confirmar" },
+  { label: "Resultado" },
+];
+
+export default async function ImportarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
+  const sp      = await searchParams;
+  const supabase = await createClient();
+  const tenant  = await tenantFromHost();
+
+  // Últimos 5 lotes del tenant para mostrar historial
+  const { data: batches } = await supabase
+    .from("import_batches")
+    .select("id, entity, file_name, status, row_count, created_count, skipped_count, error_count, created_at")
+    .eq("tenant_id", tenant.id)
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  const statusLabel: Record<string, string> = {
+    previewed: "Pendiente",
+    imported:  "Importado",
+    reverted:  "Revertido",
+    failed:    "Error",
+  };
+  const entityLabel: Record<string, string> = {
+    accounts:  "Cuentas",
+    quotes:    "Cotizaciones",
+    shipments: "Embarques",
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Ajustes" />
+      <Tabs tabs={AJUSTES_TABS} active="importar" />
+      <Notice error={decode(sp.error)} info={decode(sp.ok)} />
+
+      <Stepper steps={WIZARD_STEPS} current={0} />
+
+      <Card>
+        <h2 className="mb-1 text-base font-semibold text-[var(--color-text)]">
+          Importar desde Linbis (CSV)
+        </h2>
+        <p className="mb-4 text-sm text-[var(--color-text-muted)]">
+          Importa cuentas, cotizaciones o embarques exportados de Linbis.
+          El orden recomendado es: Cuentas → Cotizaciones → Embarques.
+        </p>
+
+        <form action={uploadCsv} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-[var(--color-text)]">
+              Entidad a importar
+            </label>
+            <select
+              name="entity"
+              required
+              className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)]"
+            >
+              <option value="">Selecciona una entidad…</option>
+              <option value="accounts">Cuentas (clientes, navieras, agentes)</option>
+              <option value="quotes">Cotizaciones</option>
+              <option value="shipments">Embarques</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-[var(--color-text)]">
+              Archivo CSV
+            </label>
+            <input
+              name="file"
+              type="file"
+              accept=".csv"
+              required
+              className="block w-full text-sm text-[var(--color-text-muted)] file:mr-3 file:rounded-[var(--radius)] file:border-0 file:bg-[var(--color-surface-muted)] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[var(--color-text)]"
+            />
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+              Máximo 10 MB · 50 000 filas. Solo archivos CSV de Linbis.
+            </p>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-[var(--color-text)]">
+              Duplicados
+            </label>
+            <select
+              name="duplicate_action"
+              className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)]"
+            >
+              <option value="skip">Saltar (no sobreescribir registros existentes)</option>
+            </select>
+          </div>
+
+          <div className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3 text-xs text-[var(--color-text-muted)] space-y-1">
+            <p className="font-medium text-[var(--color-text)]">Restricciones de seguridad</p>
+            <p>• El archivo se procesa en memoria y no se almacena en disco.</p>
+            <p>• El contenido del CSV no se ejecuta ni evalúa.</p>
+            <p>• Solo dueño/administrador puede importar datos.</p>
+            <p>• Cada importación queda registrada en el log de auditoría.</p>
+          </div>
+
+          <div className="flex justify-end">
+            <Button type="submit">Subir y continuar →</Button>
+          </div>
+        </form>
+      </Card>
+
+      {batches && batches.length > 0 && (
+        <Card>
+          <h2 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Importaciones recientes</h2>
+          <div className="divide-y divide-[var(--color-border)]">
+            {batches.map((b) => (
+              <div key={b.id} className="flex items-center justify-between py-2 text-sm">
+                <div>
+                  <span className="font-medium text-[var(--color-text)]">
+                    {entityLabel[b.entity] ?? b.entity}
+                  </span>
+                  <span className="ml-2 text-[var(--color-text-muted)]">{b.file_name}</span>
+                </div>
+                <div className="flex items-center gap-4 text-xs text-[var(--color-text-muted)]">
+                  <span>{statusLabel[b.status] ?? b.status}</span>
+                  {b.status === "imported" && (
+                    <span>
+                      {b.created_count} creados · {b.skipped_count} saltados · {b.error_count} errores
+                    </span>
+                  )}
+                  <a
+                    href={`/ajustes/importar/${b.id}/resultado`}
+                    className="text-[var(--color-primary)] hover:underline"
+                  >
+                    Ver
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}

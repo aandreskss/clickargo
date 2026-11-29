@@ -10,6 +10,7 @@ import { applyMapping } from "@/lib/import/field-mapper";
 import { validateRows } from "@/lib/import/validator";
 import { MappingSchema } from "@/lib/schemas/import.schema";
 import type { ImportEntity, MappedRow, ParsedRow } from "@/lib/import/types";
+import { handleActionError } from "@/lib/action-error";
 
 const BASE = "/ajustes/importar";
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -71,7 +72,8 @@ export async function uploadCsv(formData: FormData) {
   let rows: ParsedRow[];
   try {
     rows = parseCsv(text);
-  } catch {
+  } catch (err) {
+    handleActionError(err, { tenant: tenant.id, action: "uploadCsv" });
     redirect(errUrl(BASE, "import_demasiadas_filas"));
   }
 

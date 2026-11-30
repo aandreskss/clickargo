@@ -93,6 +93,32 @@ Lo común va en columnas; lo específico del país va en data jsonb definido en 
 (paquete DO implementado, US solo esqueleto). País de la empresa = tenants.country. No inventar
 campos aduanales: si dudas, deja el campo opcional y márcalo en docs/PREGUNTAS_OPERACION.md.
 
+## REGLA MULTIEMPRESA — Tres niveles de configuración
+
+Toda funcionalidad, catálogo o valor fijo debe clasificarse en uno de estos tres niveles antes de
+escribir código. Nunca hardcodear un valor que pertenezca a un nivel más específico del que se está
+implementando.
+
+### PLATAFORMA (global, solo superadmin puede editar)
+Catálogos de referencia sin tenant_id: puertos, aeropuertos, navieras, aerolíneas, rutas, incoterms,
+tipos de contenedor, tipos de servicio globales, categorías de cargo base. Los mantiene el superadmin
+desde /admin. Las empresas los consumen en modo solo lectura para construir cotizaciones y embarques.
+Nunca hardcodear listas de categorías de cargo, etapas o tipos de servicio en código TypeScript/React.
+
+### PAÍS (paquete por país, tablas country_settings; fuente: src/lib/country-packs/<país>.ts)
+Lo que impone la ley o la práctica estándar del mercado local: nombre y tasa del impuesto de venta
+(ITBIS en RD, IVA en otros países), tipos de identificación fiscal válidos (RNC, cédula…), impuesto
+bancario, formato de comprobante fiscal, monedas legales.
+Se aplica al crear la empresa según tenants.country. RD es el único paquete completo hoy. El código
+NUNCA asume RD por defecto en ningún lugar fuera del paquete DO.
+
+### EMPRESA (tenant_id en BD, editable desde Ajustes por owner/admin)
+Todo lo demás: nombre, logo, prefijos de numeración (COT/EMB editables), monedas permitidas, tasa
+de cambio, almacenes propios, categorías de cargo adicionales, comisiones por rol, integraciones
+(ERP, correo, tracking) con credenciales cifradas propias, plantillas de documentos y tema visual.
+Nunca escribir en código los prefijos, tasas, nombre de ERP, almacenes ni reglas de un tenant
+concreto; esos datos viven en su fila de la BD y se cargan en tiempo de ejecución.
+
 ## Diseño y UX (producto "100% user friendly")
 - Todo en español dominicano claro. Cero jerga técnica en pantalla ("embarque", no "shipment").
 - Cada pantalla responde: ¿dónde estoy?, ¿qué sigue?, ¿qué falta? El siguiente paso siempre visible.
@@ -238,7 +264,11 @@ campos aduanales: si dudas, deja el campo opcional y márcalo en docs/PREGUNTAS_
 - Vistas de reporte — conversión de moneda: cada documento usa su propio `exchange_rate`; total_usd = SUM(CASE currency WHEN 'USD' THEN total WHEN 'DOP' THEN total/exchange_rate END); total_dop = SUM(CASE WHEN 'USD' THEN total*exchange_rate WHEN 'DOP' THEN total END); no hay tasa global en BD
 - CxC bucket de aging: columna calculada en la vista SQL; 'vigente' si CURRENT_DATE <= fecha_vencimiento; '1-30'/'31-60'/'61-90'/'90+' según días vencido; fecha_vencimiento = sent_at::date + credit_days
 
-## REGLAS DE NEGOCIO CONFIRMADAS
+## CONFIGURACIÓN DE LA EMPRESA BOX TO GO
+
+> ⚠️ Esta sección contiene DATOS del tenant Box To Go (primer cliente), no valores por defecto
+> ni constantes de la plataforma. Ningún valor aquí debe aparecer hardcodeado en código, migraciones
+> ni seeds globales. Se cargan desde la BD o desde scripts/seed-tenant.ts (ejecución manual).
 
 ### CLIENTES
 - Condición de pago por cliente: contado, 15, 21 o 30 días de crédito (campo `credit_days`).

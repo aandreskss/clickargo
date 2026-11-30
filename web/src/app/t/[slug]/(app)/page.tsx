@@ -5,10 +5,60 @@ import { createClient } from "@/lib/supabase/server";
 import { acceptSuggestion, dismissSuggestion } from "@/app/actions/masters";
 import { calcStay } from "@/lib/storage-math";
 import { tenantBase } from "@/lib/tenant-url";
+import { tenantFromHost } from "@/lib/tenant";
+
+interface SetupItem {
+  label: string;
+  href:  string;
+}
 
 export default async function Inicio() {
   const supabase = await createClient();
-  const base = await tenantBase();
+  const base     = await tenantBase();
+  const tenant   = await tenantFromHost();
+
+  // ── Banner de configuración inicial (solo owner/admin) ───────────────────
+  const setupItems: SetupItem[] = [];
+  if (tenant) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data: mem } = await supabase
+        .from("memberships")
+        .select("role")
+        .eq("tenant_id", tenant.id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (mem?.role === "owner" || mem?.role === "admin") {
+        const [
+          { count: prefixCount },
+          { count: credCount },
+          { count: memberCount },
+        ] = await Promise.all([
+          supabase.from("tenant_prefix_config")
+            .select("*", { count: "exact", head: true })
+            .eq("tenant_id", tenant.id),
+          supabase.from("integration_credentials")
+            .select("*", { count: "exact", head: true })
+            .eq("tenant_id", tenant.id),
+          supabase.from("memberships")
+            .select("*", { count: "exact", head: true })
+            .eq("tenant_id", tenant.id)
+            .eq("is_active", true),
+        ]);
+
+        const logoOk    = !!tenant.logo_url;
+        const prefixOk  = (prefixCount ?? 0) > 0;
+        const erpOk     = (credCount   ?? 0) > 0;
+        const teamOk    = (memberCount ?? 0) > 1;
+
+        if (!logoOk)   setupItems.push({ label: "Sube el logo de tu empresa",          href: `${base}/ajustes/empresa`     });
+        if (!prefixOk) setupItems.push({ label: "Configura los prefijos de numeración", href: `${base}/ajustes/numeracion`  });
+        if (!erpOk)    setupItems.push({ label: "Conecta tu sistema ERP",               href: `${base}/ajustes/integracion` });
+        if (!teamOk)   setupItems.push({ label: "Invita a tu equipo",                   href: `${base}/ajustes/equipo`      });
+      }
+    }
+  }
 
   const today       = new Date().toISOString().split("T")[0];
   const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
@@ -119,6 +169,31 @@ export default async function Inicio() {
 
   return (
     <div className="space-y-6">
+      {/* Banner de configuración inicial */}
+      {setupItems.length > 0 && (
+        <div className="rounded-[var(--radius)] border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/5 px-4 py-4">
+          <p className="mb-2 font-semibold text-[var(--color-primary)]">
+            Completa la configuración de tu empresa
+          </p>
+          <p className="mb-3 text-sm text-[var(--color-text-muted)]">
+            Estos pasos te permitirán operar sin interrupciones:
+          </p>
+          <ul className="space-y-1.5">
+            {setupItems.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className="inline-flex items-center gap-2 text-sm text-[var(--color-primary)] underline-offset-2 hover:underline"
+                >
+                  <span>→</span>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div>
         <h1 className="text-2xl font-bold text-[var(--color-text)]">¿Qué hago hoy?</h1>
         <p className="text-sm text-[var(--color-text-muted)]">

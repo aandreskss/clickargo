@@ -30,14 +30,6 @@ function parseContainersJson(raw: string): z.infer<typeof ContainerSchema>[] {
   return r.success ? r.data : [];
 }
 
-const SERVICE_PREFIXES: Record<string, string> = {
-  mar_import:  "BXTGMI-",
-  mar_export:  "BXTGME-",
-  aire_import: "BXTGAI-",
-  aire_export: "BXTGAE-",
-  aduana:      "BXTA-",
-  transporte:  "BXTT-",
-};
 
 // ── Paso 1: Cliente y tipo de servicio ────────────────────────────────────────
 export async function createShipmentStep1(formData: FormData) {
@@ -84,7 +76,7 @@ export async function createShipmentStep1(formData: FormData) {
     _tenant: tenant.id,
     _key:    counterKey,
   });
-  const prefix = (prefixData as string | null) ?? SERVICE_PREFIXES[service_type] ?? "EMB-";
+  const prefix = (prefixData as string | null) ?? "";
 
   const { data: number, error: numErr } = await supabase.rpc("next_number", {
     _tenant: tenant.id,

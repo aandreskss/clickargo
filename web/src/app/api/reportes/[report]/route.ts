@@ -119,9 +119,9 @@ const REPORT_TITLES: Record<ReportName, string> = {
   "prefacturas-por-estado": "Prefacturas por estado",
 };
 
-async function buildXlsx(report: ReportName, rows: R[]): Promise<Uint8Array> {
+async function buildXlsx(report: ReportName, rows: R[], tenantName: string): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "ClicKargo Box To Go";
+  wb.creator = `ClicKargo · ${tenantName}`;
   wb.created = new Date();
   const ws = wb.addWorksheet(REPORT_TITLES[report].slice(0, 31));
   const cols = COLS[report];
@@ -263,7 +263,7 @@ export async function GET(
 
   // ── Serialize ───────────────────────────────────────────────────────────────
   if (format === "xlsx") {
-    const buf: Uint8Array = await buildXlsx(reportName, list);
+    const buf: Uint8Array = await buildXlsx(reportName, list, tenant.name as string);
     return new NextResponse(buf.buffer as ArrayBuffer, {
       status: 200,
       headers: {

@@ -103,7 +103,7 @@ export default async function AjustesPlantillas({ searchParams, params }: {
                   label="Pie de página"
                   name="footer_text"
                   required={false}
-                  placeholder="Ej: Box To Go · RNC 123456789"
+                  placeholder="Ej: Mi Empresa · RNC 123456789"
                   defaultValue={typeof cfg.footer_text === "string" ? cfg.footer_text : ""}
                 />
 

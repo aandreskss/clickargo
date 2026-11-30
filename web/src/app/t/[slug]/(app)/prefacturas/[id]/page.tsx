@@ -134,7 +134,7 @@ export default async function FichaPreFactura({
           {canSend && !isVoid && (
             <form action={sendToErp}>
               <input type="hidden" name="id" value={id} />
-              <Button type="submit">Enviar a ADM Cloud</Button>
+              <Button type="submit">Enviar a ERP</Button>
             </form>
           )}
         </div>
@@ -283,7 +283,7 @@ export default async function FichaPreFactura({
             <div className="flex-1 min-w-48">
               <Field
                 name="erp_document_ref"
-                label="N° de factura ADM Cloud"
+                label="N° de factura en ERP"
                 required
                 placeholder="Ej. FAC-2024-001234"
               />

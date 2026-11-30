@@ -43,12 +43,12 @@ export default async function AjustesIntegracion({
       <Tabs tabs={ajustesTabs(slug)} active="integracion" />
       <Notice error={decode(error)} info={decode(ok)} />
 
-      {/* ── ADM Cloud ── */}
+      {/* ── Sistema ERP ── */}
       <Card>
-        <h2 className="mb-1 font-semibold text-[var(--color-text)]">ADM Cloud</h2>
+        <h2 className="mb-1 font-semibold text-[var(--color-text)]">Sistema ERP</h2>
         <p className="mb-5 text-sm text-[var(--color-text-muted)]">
-          Credenciales para enviar prefacturas automáticamente a ADM Cloud (sistema de facturación
-          de Box To Go). La clave se guarda cifrada y nunca se muestra completa.
+          Credenciales para enviar prefacturas automáticamente al sistema de facturación de tu empresa.
+          La clave se guarda cifrada y nunca se muestra completa.
         </p>
 
         {cred && (
@@ -74,12 +74,12 @@ export default async function AjustesIntegracion({
             label={cred ? "Nueva clave API (reemplaza la actual)" : "Clave API"}
             required
             type="password"
-            placeholder="Pega aquí la clave API de ADM Cloud"
+            placeholder="Pega aquí la clave API del sistema ERP"
           />
           <Field
             name="base_url"
             label="URL base del API (opcional)"
-            placeholder="https://api.admcloud.com/v1"
+            placeholder="https://api.tu-erp.com/v1"
           />
 
           <div className="pt-1">
@@ -89,9 +89,9 @@ export default async function AjustesIntegracion({
 
         <div className="mt-6 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text-muted)]">
           <strong className="text-[var(--color-text)]">Nota operativa:</strong> La integración
-          automática con ADM Cloud está en desarrollo. Por ahora, usa{" "}
+          automática está en desarrollo. Por ahora, usa{" "}
           <strong>Descargar CSV</strong> o <strong>Descargar JSON</strong> en la ficha de la
-          prefactura para importar manualmente los cargos en ADM Cloud.
+          prefactura para importar manualmente los cargos en tu sistema de facturación.
         </div>
       </Card>
     </div>

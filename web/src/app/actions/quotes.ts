@@ -120,7 +120,7 @@ export async function createQuote(formData: FormData) {
   const { data: number, error: numErr } = await supabase.rpc("next_number", {
     _tenant: tenant.id,
     _key:    "quotes",
-    _prefix: (quotePrefix as string | null) ?? "BXCT-",
+    _prefix: (quotePrefix as string | null) ?? "",
   });
   if (numErr || !number) redirect(errUrl(back, "error_generico"));
 

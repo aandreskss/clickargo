@@ -1,87 +1,169 @@
-# Mapeo de columnas Linbis → Clickargo
+# Importador Linbis → Clickargo
 
-> **Pendiente:** Completar este documento al inicio de la implementación cuando los CSVs de Linbis estén disponibles en `fixtures/linbis/`.
->
-> Los archivos en `fixtures/linbis/` contienen datos reales de Box To Go y están en `.gitignore` — nunca se suben al repositorio.
+Hay dos caminos. **El recomendado es el respaldo JSON**, porque trae las relaciones
+(cliente, embarcador, consignatario, naviera, master, cotización de origen) que un CSV por
+entidad no puede traer.
 
----
+| Camino | Qué importa | Relaciones | Dónde |
+|---|---|---|---|
+| Respaldo JSON (`linbis_json`) | Cuentas, masters, cotizaciones, embarques | Sí | Ajustes → Importar → "Respaldo completo de Linbis" |
+| CSV por entidad (`linbis_csv`) | Una entidad por archivo | No (ver limitaciones) | Ajustes → Importar → "Importar desde Linbis (CSV)" |
 
-## Cuentas (`accounts`)
-
-| Columna Linbis | Campo interno | Tipo | Notas |
-|----------------|---------------|------|-------|
-| (a completar)  | name          | text | Requerido |
-| (a completar)  | kind          | enum: customer\|carrier\|agent | Requerido |
-| (a completar)  | tax_id        | text | Opcional |
-| (a completar)  | phone         | text | Opcional |
-| (a completar)  | email         | text | Opcional |
-| (a completar)  | address       | text | Opcional |
-| (a completar)  | external_id   | text | ID en Linbis — para evitar duplicados |
+Ambos usan `external_source = 'linbis_csv'` y `external_id = id interno de Linbis`, así que
+re-importar nunca duplica: lo que ya existe se salta.
 
 ---
 
-## Cotizaciones (`quotes`)
+## 1. Generar el respaldo (solo lectura en Linbis)
 
-| Columna Linbis | Campo interno | Tipo | Notas |
-|----------------|---------------|------|-------|
-| (a completar)  | number        | text | Número de cotización |
-| (a completar)  | account_id    | uuid | Se busca por external_id del cliente |
-| (a completar)  | service_type  | enum | Ver tabla de equivalencias abajo |
-| (a completar)  | status        | enum | Ver tabla de equivalencias abajo |
-| (a completar)  | currency      | text | USD o DOP |
-| (a completar)  | created_at    | date | Fecha de creación |
-| (a completar)  | external_id   | text | ID en Linbis |
+1. Inicia sesión en `cargo.linbis.com`.
+2. Consola del navegador (F12) → pega `scripts/linbis/extraer-linbis.js` → Enter.
+3. Se descarga `linbis-respaldo-AAAA-MM-DD.json`.
 
----
+El extractor solo usa los procedimientos de lectura `account.list`, `quote.list`,
+`shipment.list` y `port.search` (los mismos GET que hace la pantalla de Linbis). No crea,
+edita ni borra nada allá, y quita `securityKey` y `tenantId` de cada registro.
 
-## Embarques (`shipments`)
+El archivo trae datos reales de clientes: guárdalo en `fixtures/linbis/` (en `.gitignore`) o
+bórralo después de importar.
 
-| Columna Linbis | Campo interno | Tipo | Notas |
-|----------------|---------------|------|-------|
-| (a completar)  | number        | text | Número de expediente |
-| (a completar)  | account_id    | uuid | Se busca por external_id del cliente |
-| (a completar)  | service_type  | enum | Ver tabla de equivalencias abajo |
-| (a completar)  | stage_key     | text | Ver tabla de equivalencias abajo |
-| (a completar)  | mode          | enum: ocean\|air\|land | Modo de transporte |
-| (a completar)  | eta           | date | Fecha estimada de arribo |
-| (a completar)  | ata           | date | Fecha real de arribo |
-| (a completar)  | bl_number     | text | Número de BL/AWB |
-| (a completar)  | external_id   | text | ID en Linbis |
+## 2. Importar
+
+1. Ajustes → Importar → "Respaldo completo de Linbis" → sube el JSON.
+2. Vista previa (`/ajustes/importar/linbis/<grupo>`): cantidades por entidad, avisos y
+   errores. **Nada se guarda todavía.**
+3. "Confirmar importación": inserta en orden **cuentas → masters → cotizaciones → embarques**
+   y resuelve las referencias con los uuid recién creados (o con los ya importados antes).
+4. "Deshacer todo" (`revert_import_group`): borra en orden inverso. Si una cuenta importada ya
+   se usa en algo creado a mano en Clickargo, el FK aborta y no se borra nada.
+
+Requiere la migración `0052_linbis_json_import.sql`.
 
 ---
 
-## Tabla de equivalencias de etapas
+## 3. Mapeo de campos (respaldo JSON)
 
-| Estado en Linbis | stage_key en Clickargo |
-|-----------------|------------------------|
-| (a completar)   | booked                 |
-| (a completar)   | in_transit             |
-| (a completar)   | arrived                |
-| (a completar)   | customs                |
-| (a completar)   | released               |
-| (a completar)   | delivered              |
+Código: `web/src/lib/import/linbis-json.ts` (función pura, pruebas en `linbis-json.test.ts`).
+
+### Cuentas (`account.list` → `accounts`)
+
+| Linbis | Clickargo | Regla |
+|---|---|---|
+| `id` | `external_id` | |
+| `type` CUSTOMER/CARRIER/VENDOR/AGENT/OTHER | `kind` | minúsculas; cualquier otro → `other` |
+| `name` | `name` | |
+| `taxId` + `taxIdType` RNC | `tax_id`, `tax_id_type='RNC'` | solo dígitos; si no tiene 9 u 11, se guarda sin tipo (aviso) para no chocar con el trigger `check_tax_id_format` |
+| `taxIdType` TAX_ID / VAT | `'Tax ID'` / `'VAT'` | |
+| `email` | `email` | Linbis permite varios separados por coma: el primero válido va a `email`, el resto a `data.linbis.other_emails` |
+| `phone` | `phone` | |
+| `addresses[0]` | `address` | línea, ciudad, estado, código postal, país |
+| `paymentTerm.name` | `credit_days` | CONTADO→0, 15/21/30 días → igual; otro plazo → 0 con aviso |
+| `accountNumber`, `legalName`, `roles`, `notes` | `data.linbis.*` | |
+
+### Masters (`shipment.list` con `shipmentClass=MASTER` y `shipmentType=CONSOLIDATION` → `masters`)
+
+| Linbis | Clickargo |
+|---|---|
+| `shipmentNumber` | `number` |
+| `mblNumber` (marítimo) / `mawbNumber` (aéreo) | `master_number` (si falta: el número de expediente, con aviso) |
+| `oceanCarrierId` / `airlineId` | `carrier_account_id` |
+| `vesselName` / `flightNumber`, `voyageNumber` | `vessel_or_flight`, `voyage` |
+| `originPortId`, `destinationPortId` | `origin_port_id`, `destination_port_id` (ver puertos) |
+| `etd`, `eta`, `atd`, `ata` | igual (fecha ISO, sin reinterpretar dd/mm) |
+| `flowStageCode` | `stage_key` |
+
+Un `MASTER` de tipo `DIRECT` (BL directo, sin houses) se importa como **embarque**, no como master.
+
+### Cotizaciones (`quote.list` → `quotes`)
+
+| Linbis | Clickargo | Regla |
+|---|---|---|
+| `quoteNumber` | `number` | |
+| `customerId` | `account_id` | si el cliente no está en el respaldo → error |
+| `mode` + `operationType` | `service_type` | ver tabla de servicios |
+| `status` | `status` | DRAFT/SENT/ACCEPTED/EXPIRED/REJECTED/CONVERTED → minúsculas |
+| `currencyId` | `currency` | USD/DOP; otra → USD con aviso |
+| puertos | `origin`, `destination` | código UN/LOCODE o, si no hay, el nombre |
+| `validTo` | `valid_until` | |
+| `remarks` | `notes` | |
+| piezas, peso, CBM, días de tránsito, `totalSell`, alcance | `data.linbis.*` | |
+
+**No se importan** `totalCost`, `profitMargin` ni `internalNotes`: `data` es visible fuera del
+equipo y los costos solo pueden vivir en tablas con `can_see_costs`. Las líneas de cargo
+(`chargeLinks`) quedan para una fase 2.
+
+### Embarques (`shipment.list` → `shipments`: houses, masters DIRECT y houses sueltos)
+
+| Linbis | Clickargo | Regla |
+|---|---|---|
+| `shipmentNumber` | `number` | |
+| `billToId` → consignatario (import) / embarcador (export) | `account_id` | primero que exista en el respaldo |
+| `shipperId`, `consigneeId`, `notifyPartyId` | `shipper_/consignee_/notify_party_account_id` | |
+| `oceanCarrierId` / `airlineId` | `carrier_account_id` | |
+| `forwardingAgentId` (solo importación) | `origin_agent_account_id` | |
+| `masterId` | `master_id` | |
+| `sourceQuoteId` | `quote_id` | |
+| `mode` | `mode` | OCEAN→ocean, AIR→air, otro → vacío |
+| `operationType` | `direction`, `service_type` | |
+| `flowStageCode` | `stage_key` | mismas claves que Clickargo |
+| `hblNumber`/`hawbNumber` (house), `mblNumber`/`mawbNumber` (directo) | `bl_number` | |
+| `bookingNumber`, `vesselName`/`flightNumber`, `voyageNumber` | igual | |
+| `incotermId` | `incoterm` | solo si existe en `incoterms` |
+| `freightTerms` PREPAID/COLLECT | `freight_terms` | |
+| `pieces`, `grossWeightKg`, `volumeCbm` | `packages` (>0), `weight_kg`, `volume_cbm` | |
+| `etd`, `eta`, `atd`, `ata` | igual | |
+| expediente, clase, tipo, nivel de servicio, peso cobrable | `data.linbis.*` | sin costos ni utilidad |
+
+### Servicios
+
+| `mode` / `operationType` | `service_type` |
+|---|---|
+| OCEAN + IMPORT | `mar_import` |
+| OCEAN + EXPORT | `mar_export` |
+| AIR + IMPORT | `aire_import` |
+| AIR + EXPORT | `aire_export` |
+| GROUND o DOMESTIC | `transporte` |
+| CROSS_TRADE | `mar_export` / `aire_export` (con aviso) |
+
+### Etapas
+
+`flowStageCode` de Linbis usa las mismas claves que `stage_definitions`: BOOKED→`booked`,
+PICKED_UP→`picked_up`, AT_ORIGIN→`at_origin`, IN_TRANSIT→`in_transit`, AT_DESTINATION→
+`at_destination`, OUT_FOR_DELIVERY→`out_for_delivery`, DELIVERED→`delivered`,
+COMPLETED→`completed`, CANCELLED→`cancelled`. Cualquier otra → `booked`.
+
+### Puertos
+
+Linbis usa UN/LOCODE como id, salvo puertos creados a mano (id interno). La migración 0052
+siembra en `ports` los 49 códigos que usa Box To Go y faltaban. Los puertos manuales se
+traducen con `CUSTOM_PORT_ALIASES` (RIO HAINA→DOHAI, PUERTO PLATA→DOPOP, GENOVA→ITGOA, …); si no
+hay alias, el puerto queda vacío, el nombre se guarda en `data.linbis` y sale un aviso
+(hoy solo DAJABON).
 
 ---
 
-## Tabla de equivalencias de tipos de servicio
+## 4. Prueba con datos reales (30-nov-2026, sin escribir en la BD)
 
-| Tipo en Linbis   | service_type en Clickargo |
-|-----------------|---------------------------|
-| (a completar)   | mar_import                |
-| (a completar)   | mar_export                |
-| (a completar)   | aire_import               |
-| (a completar)   | aire_export               |
-| (a completar)   | aduana                    |
-| (a completar)   | transporte                |
+El transformador se ejecutó contra la cuenta real de Box To Go en Linbis, en el navegador:
+
+- 212 cuentas, 14 masters, 91 cotizaciones, 43 embarques → **0 errores**
+- 14 houses enlazados a su master, 28 embarques enlazados a su cotización
+- Todos los puertos usados existen en el catálogo después de 0052
+- Avisos: 1 plazo de pago "10 DIAS" (queda en contado), 2 masters sin MBL, 3 cotizaciones
+  cross-trade, 1 puerto sin código (Dajabón), 1 naviera fuera del respaldo
 
 ---
 
-## Instrucciones de uso
+## 5. Limitaciones conocidas del importador CSV
 
-1. Colocar los CSV de Linbis en `fixtures/linbis/` (esta carpeta está en `.gitignore`)
-2. Ir a **Ajustes → Importar** en la aplicación
-3. Seleccionar entidad (Cuentas → Cotizaciones → Embarques, en ese orden)
-4. Subir el CSV y mapear las columnas
-5. Revisar el preview en modo dry-run
-6. Confirmar la importación
-7. Si hay errores, descargar el CSV de errores y corregir
+Detectadas al revisar `actions/import.ts` y `lib/import/validator.ts`. Por eso se recomienda el
+respaldo JSON:
+
+1. **Cotizaciones y embarques nunca se crean**: `account_id` es obligatorio y el CSV no lo
+   resuelve. El insert falla y se cuenta como "duplicado".
+2. Cualquier error de insert se reporta como "Duplicado — ya existe".
+3. El validador no acepta `kind` vendor/other (la BD sí), y acepta `mode: land` y
+   `currency: EUR` (la BD no).
+4. `parseDate` asume dd/mm/aaaa siempre; una fecha mm/dd (formato EE. UU. de Linbis) se invierte
+   en silencio.
+5. Los estados en mayúsculas de Linbis (DRAFT, CONVERTED) no pasan el enum.

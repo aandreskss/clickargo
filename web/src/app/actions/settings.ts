@@ -65,42 +65,56 @@ function detectImageType(bytes: Uint8Array): "png" | "jpeg" | "webp" | null {
 export async function uploadLogo(formData: FormData) {
   const base = await tenantBase();
   const BASE_EMP = `${base}/ajustes/empresa`;
-  const file = formData.get("logo") as File | null;
-  if (!file || file.size === 0) redirect(errUrl(BASE_EMP, "error_generico"));
 
-  if (file.size > 2 * 1024 * 1024) redirect(errUrl(BASE_EMP, "logo_muy_grande"));
+  try {
+    const file = formData.get("logo") as File | null;
+    if (!file || file.size === 0) redirect(errUrl(BASE_EMP, "error_generico"));
 
-  const buffer  = await file.arrayBuffer();
-  const bytes   = new Uint8Array(buffer);
-  const imgType = detectImageType(bytes);
-  if (!imgType) redirect(errUrl(BASE_EMP, "logo_firma_invalida"));
+    if (file.size > 2 * 1024 * 1024) redirect(errUrl(BASE_EMP, "logo_muy_grande"));
 
-  const mimeOk = ["image/png","image/jpeg","image/webp"].includes(file.type);
-  if (!mimeOk) redirect(errUrl(BASE_EMP, "logo_tipo_invalido"));
+    const buffer  = await file.arrayBuffer();
+    const bytes   = new Uint8Array(buffer);
+    const imgType = detectImageType(bytes);
+    if (!imgType) redirect(errUrl(BASE_EMP, "logo_firma_invalida"));
 
-  const contentType: Record<string, string> = {
-    png: "image/png", jpeg: "image/jpeg", webp: "image/webp",
-  };
+    const mimeOk = ["image/png","image/jpeg","image/webp"].includes(file.type);
+    if (!mimeOk) redirect(errUrl(BASE_EMP, "logo_tipo_invalido"));
 
-  const supabase = await createClient();
-  const tenant   = await tenantFromHost();
-  if (!tenant) redirect(errUrl(BASE_EMP, "error_generico"));
-  const path     = `${tenant.id}/branding/logo.${imgType}`;
+    const contentType: Record<string, string> = {
+      png: "image/png", jpeg: "image/jpeg", webp: "image/webp",
+    };
 
-  const blob = new Blob([buffer], { type: contentType[imgType] });
-  const { error: uploadError } = await supabase.storage
-    .from("tenant-assets")
-    .upload(path, blob, { upsert: true });
+    const supabase = await createClient();
+    const tenant   = await tenantFromHost();
+    if (!tenant) {
+      console.error("[uploadLogo] tenantFromHost() returned null");
+      redirect(errUrl(BASE_EMP, "error_generico"));
+    }
+    const path = `${tenant.id}/branding/logo.${imgType}`;
 
-  if (uploadError) {
-    console.error("[uploadLogo] Storage error:", JSON.stringify(uploadError));
+    const blob = new Blob([buffer], { type: contentType[imgType] });
+    const { error: uploadError } = await supabase.storage
+      .from("tenant-assets")
+      .upload(path, blob, { upsert: true });
+
+    if (uploadError) {
+      console.error("[uploadLogo] Storage error:", JSON.stringify(uploadError));
+      redirect(errUrl(BASE_EMP, "error_generico"));
+    }
+
+    await supabase.from("tenants").update({ logo_url: path }).eq("id", tenant.id);
+
+    revalidatePath(BASE_EMP);
+    redirect(okUrl(BASE_EMP, "logo_subido"));
+  } catch (err: unknown) {
+    // Re-lanzar redirects de Next.js (usan throw internamente).
+    const digest = err != null && typeof (err as Record<string, unknown>).digest === "string"
+      ? (err as Record<string, unknown>).digest as string
+      : null;
+    if (digest?.startsWith("NEXT_REDIRECT")) throw err;
+    console.error("[uploadLogo] Excepción no capturada:", err);
     redirect(errUrl(BASE_EMP, "error_generico"));
   }
-
-  await supabase.from("tenants").update({ logo_url: path }).eq("id", tenant.id);
-
-  revalidatePath(BASE_EMP);
-  redirect(okUrl(BASE_EMP, "logo_subido"));
 }
 
 // ── Actualizar contador de numeración ─────────────────────────────────────────

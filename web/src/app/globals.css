@@ -6,86 +6,80 @@
  * usan estas variables o los componentes de src/components/ui.tsx.
  * ─────────────────────────────────────────────────────────────────────────── */
 :root {
-  /* Acción principal (botones, links, foco) */
-  --color-primary:          #4f46e5;   /* indigo-600  */
-  --color-primary-hover:    #4338ca;   /* indigo-700  */
+  /* Acción principal */
+  --color-primary:          #283F88;
+  --color-primary-hover:    #1B2C63;
   --color-primary-text:     #ffffff;
-  --color-primary-contrast: #ffffff;   /* texto sobre fondo primario */
+  --color-primary-contrast: #ffffff;
 
   /* Superficies */
   --color-surface:          #ffffff;
-  --color-surface-subtle:   #f8fafc;   /* slate-50    */
-  --color-surface-muted:    #f1f5f9;   /* slate-100   */
-  --color-surface-hover:    #f1f5f9;   /* slate-100   */
+  --color-surface-subtle:   #F2F3F0;
+  --color-surface-muted:    #ECEDE8;
+  --color-surface-hover:    #EEF1F9;
 
   /* Bordes */
-  --color-border:           #e2e8f0;   /* slate-200   */
-  --color-border-focus:     #6366f1;   /* indigo-500  */
+  --color-border:           #E2E4DE;
+  --color-border-focus:     #283F88;
+  --color-border-subtle:    #ECEDE8;
 
   /* Texto */
-  --color-text:             #0f172a;   /* slate-900   */
-  --color-text-muted:       #64748b;   /* slate-500   */
-  --color-text-link:        #4338ca;   /* indigo-700  */
+  --color-text:             #0E1430;
+  --color-text-muted:       #5A6178;
+  --color-text-secondary:   #3B4260;
+  --color-text-link:        #283F88;
+
+  /* Sidebar */
+  --color-sidebar-bg:          #121C44;
+  --color-sidebar-text:        #C7CDE4;
+  --color-sidebar-muted:       #A9B2D3;
+  --color-sidebar-active-bg:   #283F88;
+  --color-sidebar-accent:      #C8F850;
+
+  /* Acento */
+  --color-accent:           #97BF27;
 
   /* Estados semánticos */
-  --color-success-bg:       #f0fdf4;   /* green-50    */
-  --color-success-text:     #166534;   /* green-800   */
-  --color-success-border:   #bbf7d0;   /* green-200   */
-  --color-error-bg:         #fef2f2;   /* red-50      */
-  --color-error-text:       #991b1b;   /* red-800     */
-  --color-error-border:     #fecaca;   /* red-200     */
-  --color-warning-bg:       #fffbeb;   /* amber-50    */
-  --color-warning-text:     #92400e;   /* amber-800   */
-  --color-warning-border:   #fde68a;   /* amber-200   */
-  --color-info-bg:          #eff6ff;   /* blue-50     */
-  --color-info-text:        #1d4ed8;   /* blue-700    */
-  --color-info-border:      #bfdbfe;   /* blue-200    */
+  --color-success-bg:       #EEF6DA;
+  --color-success-text:     #4D6B0B;
+  --color-success-border:   #C8DFA0;
+  --color-error-bg:         #FDECEA;
+  --color-error-text:       #A61B10;
+  --color-error-border:     #F5BBBA;
+  --color-warning-bg:       #FDF1DC;
+  --color-warning-text:     #8A4B05;
+  --color-warning-border:   #F5D9A0;
+  --color-info-bg:          #EEF1F9;
+  --color-info-text:        #283F88;
+  --color-info-border:      #C9CFE3;
 
-  /* Peligro (eliminar) */
-  --color-danger:           #dc2626;   /* red-600     */
-  --color-danger-hover:     #b91c1c;   /* red-700     */
-  --color-danger-bg:        #fef2f2;   /* red-50      */
+  /* Peligro */
+  --color-danger:           #A61B10;
+  --color-danger-hover:     #8A150D;
+  --color-danger-bg:        #FDECEA;
 
   /* Tipografía */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-               "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-albert-sans, 'Albert Sans'), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono, 'IBM Plex Mono'), ui-monospace, monospace;
 
   /* Radios */
-  --radius:                 0.5rem;    /* 8px  */
-  --radius-lg:              1rem;      /* 16px */
+  --radius:                 0.625rem;  /* 10px */
+  --radius-lg:              0.875rem;  /* 14px */
   --radius-full:            9999px;
 
   /* Sombras */
   --shadow-sm:              0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow:                 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-  --shadow-card:            0 2px 8px 0 rgb(0 0 0 / 0.08);
+  --shadow:                 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+  --shadow-card:            0 1px 3px 0 rgb(0 0 0 / 0.06);
 
-  /* Colores para gráficos (reportes) */
-  --color-chart-1:          #4f46e5;   /* indigo  */
-  --color-chart-2:          #10b981;   /* emerald */
-  --color-chart-3:          #f59e0b;   /* amber   */
-  --color-chart-4:          #ef4444;   /* red     */
-  --color-chart-5:          #8b5cf6;   /* violet  */
-  --color-chart-6:          #0ea5e9;   /* sky     */
+  /* Colores para gráficos */
+  --color-chart-1:          #283F88;
+  --color-chart-2:          #97BF27;
+  --color-chart-3:          #F5A623;
+  --color-chart-4:          #A61B10;
+  --color-chart-5:          #5A6178;
+  --color-chart-6:          #0ea5e9;
 }
-
-/* ─── Dark mode (infraestructura lista; activar con clase .dark en <html>) ────
-.dark {
-  --color-primary:          #818cf8;
-  --color-primary-hover:    #a5b4fc;
-  --color-primary-text:     #1e1b4b;
-  --color-primary-contrast: #1e1b4b;
-  --color-surface:          #0f172a;
-  --color-surface-subtle:   #020617;
-  --color-surface-muted:    #1e293b;
-  --color-surface-hover:    #1e293b;
-  --color-border:           #334155;
-  --color-border-focus:     #818cf8;
-  --color-text:             #f1f5f9;
-  --color-text-muted:       #94a3b8;
-  --color-text-link:        #a5b4fc;
-}
-*/
 
 /* ─── @theme inline: expone tokens como utilidades Tailwind ──────────────────
  * bg-primary, text-primary, border-primary, text-muted, bg-surface, etc.
@@ -103,6 +97,7 @@
   --color-danger:         var(--color-danger);
   --color-info:           var(--color-info-text);
   --font-sans:            var(--font-sans);
+  --font-mono:            var(--font-mono);
 }
 
 body {

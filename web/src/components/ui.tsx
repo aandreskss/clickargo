@@ -9,8 +9,8 @@ import { useFormStatus } from "react-dom";
 const inputCls =
   "w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none transition focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20";
 
-export function Field({ label, name, type = "text", placeholder, hint, required = true, minLength, defaultValue, inputMode, pattern, "aria-label": ariaLabel }: {
-  label: string; name: string; type?: string; placeholder?: string; hint?: string; required?: boolean; minLength?: number; defaultValue?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; pattern?: string; "aria-label"?: string;
+export function Field({ label, name, type = "text", placeholder, hint, required = true, minLength, min, max, step, defaultValue, inputMode, pattern, "aria-label": ariaLabel }: {
+  label: string; name: string; type?: string; placeholder?: string; hint?: string; required?: boolean; minLength?: number; min?: string | number; max?: string | number; step?: string | number; defaultValue?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; pattern?: string; "aria-label"?: string;
 }) {
   return (
     <label className="block">
@@ -21,6 +21,7 @@ export function Field({ label, name, type = "text", placeholder, hint, required 
       )}
       <input
         name={name} type={type} placeholder={placeholder} required={required} minLength={minLength}
+        min={min} max={max} step={step}
         defaultValue={defaultValue} inputMode={inputMode} pattern={pattern}
         aria-label={ariaLabel ?? label ?? placeholder}
         className={inputCls}

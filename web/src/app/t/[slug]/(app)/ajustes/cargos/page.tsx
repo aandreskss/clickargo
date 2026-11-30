@@ -11,6 +11,7 @@ function ajustesTabs(slug: string) {
     { value: "numeracion",     label: "Numeración",     href: `/t/${slug}/ajustes/numeracion`     },
     { value: "equipo",         label: "Equipo",         href: `/t/${slug}/ajustes/equipo`         },
     { value: "cargos",         label: "Cargos",         href: `/t/${slug}/ajustes/cargos`         },
+    { value: "finanzas",       label: "Finanzas",       href: `/t/${slug}/ajustes/finanzas`       },
     { value: "integracion",    label: "Integración",    href: `/t/${slug}/ajustes/integracion`    },
     { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
     { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },

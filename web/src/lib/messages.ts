@@ -174,6 +174,22 @@ export const MSG = {
   import_lote_no_importado:      "Este lote no puede deshacerse (no está en estado 'importado').",
   import_sin_datos:              "El CSV no contiene filas de datos.",
   import_error_generico:         "No se pudo completar la importación. Inténtalo de nuevo.",
+  // hoja de costos (M2)
+  hoja_creada:               "Hoja de costos creada.",
+  hoja_linea_guardada:       "Línea de gasto registrada.",
+  hoja_linea_actualizada:    "Línea de gasto actualizada.",
+  hoja_linea_eliminada:      "Línea eliminada.",
+  hoja_cerrada:              "Hoja de costos cerrada.",
+  hoja_reabierta:            "Hoja de costos reabierta.",
+  hoja_costos_financieros:   "Costos financieros aplicados.",
+  reembolsable_guardado:     "Reembolsable registrado.",
+  reembolsable_eliminado:    "Reembolsable eliminado.",
+  hoja_cerrada_bloqueada:    "La hoja está cerrada. Reábrela para editar.",
+  hoja_no_encontrada:        "Hoja de costos no encontrada.",
+  sin_permiso_hoja:          "Tu rol no puede modificar la hoja de costos.",
+  // configuración financiera (M2)
+  config_financiera_guardada: "Configuración financiera guardada.",
+  comision_guardada:          "Comisión de vendedor guardada.",
   // genérico
   sin_permiso_ajustes:           "Solo dueño o administrador puede acceder a los ajustes.",
   error_generico:                "No se pudo completar la acción. Inténtalo de nuevo.",

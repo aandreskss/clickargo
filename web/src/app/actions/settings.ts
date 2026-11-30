@@ -84,20 +84,19 @@ export async function uploadLogo(formData: FormData) {
 
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
+  if (!tenant) redirect(errUrl(BASE_EMP, "error_generico"));
   const path     = `${tenant.id}/branding/logo.${imgType}`;
 
+  const blob = new Blob([buffer], { type: contentType[imgType] });
   const { error: uploadError } = await supabase.storage
     .from("tenant-assets")
-    .upload(path, bytes, { contentType: contentType[imgType], upsert: true });
+    .upload(path, blob, { upsert: true });
 
-  if (uploadError) redirect(errUrl(BASE_EMP, "error_generico"));
+  if (uploadError) {
+    console.error("[uploadLogo] Storage error:", JSON.stringify(uploadError));
+    redirect(errUrl(BASE_EMP, "error_generico"));
+  }
 
-  const { data: { publicUrl } } = supabase.storage
-    .from("tenant-assets")
-    .getPublicUrl(path);
-
-  // El bucket es privado → usamos getPublicUrl solo como referencia; en la UI
-  // se obtendrá una URL firmada al momento de mostrar.
   await supabase.from("tenants").update({ logo_url: path }).eq("id", tenant.id);
 
   revalidatePath(BASE_EMP);

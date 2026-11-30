@@ -37,7 +37,7 @@ BEGIN
     ('notification_preferences'),
     ('tracking_links'),
     ('import_batches'),
-    ('import_rows'),
+    -- import_rows no lleva tenant_id directo: su aislamiento viene de batch_id → import_batches
     ('storage_stays'),
     ('storage_stay_costs'),
     ('document_templates'),

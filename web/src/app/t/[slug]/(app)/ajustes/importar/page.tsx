@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { tenantFromHost } from "@/lib/tenant";
 import { decode } from "@/lib/messages";
 import { uploadCsv } from "@/app/actions/import";
+import { uploadLinbisBackup } from "@/app/actions/import-linbis";
 import { PageHeader, Card, Button, Notice, Stepper, Tabs } from "@/components/ui";
 import { tenantBase } from "@/lib/tenant-url";
 
@@ -43,7 +44,7 @@ export default async function ImportarPage({
   // Últimos 5 lotes del tenant para mostrar historial
   const { data: batches } = await supabase
     .from("import_batches")
-    .select("id, entity, file_name, status, row_count, created_count, skipped_count, error_count, created_at")
+    .select("id, group_id, entity, file_name, status, row_count, created_count, skipped_count, error_count, created_at")
     .eq("tenant_id", tenant.id)
     .order("created_at", { ascending: false })
     .limit(5);
@@ -56,6 +57,7 @@ export default async function ImportarPage({
   };
   const entityLabel: Record<string, string> = {
     accounts:  "Cuentas",
+    masters:   "Masters",
     quotes:    "Cotizaciones",
     shipments: "Embarques",
   };
@@ -65,6 +67,31 @@ export default async function ImportarPage({
       <PageHeader title="Ajustes" />
       <Tabs tabs={ajustesTabs(slug)} active="importar" />
       <Notice error={decode(sp.error)} info={decode(sp.ok)} />
+
+      <Card>
+        <h2 className="mb-1 text-base font-semibold text-[var(--color-text)]">
+          Respaldo completo de Linbis (recomendado)
+        </h2>
+        <p className="mb-4 text-sm text-[var(--color-text-muted)]">
+          Importa en un solo paso cuentas, masters, cotizaciones y embarques con sus relaciones
+          (cliente, embarcador, consignatario, naviera, master y cotización de origen). Genera el
+          archivo con <code>scripts/linbis/extraer-linbis.js</code> desde la consola de Linbis; el
+          extractor solo lee, no modifica nada en Linbis.
+        </p>
+        <form action={uploadLinbisBackup} className="flex flex-wrap items-end gap-4">
+          <input
+            name="file"
+            type="file"
+            accept=".json,application/json"
+            required
+            className="block flex-1 text-sm text-[var(--color-text-muted)] file:mr-3 file:rounded-[var(--radius)] file:border-0 file:bg-[var(--color-surface-muted)] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[var(--color-text)]"
+          />
+          <Button type="submit">Ver vista previa →</Button>
+        </form>
+        <p className="mt-2 text-xs text-[var(--color-text-muted)]">
+          Nada se guarda hasta que confirmes en la vista previa. Máximo 10 MB.
+        </p>
+      </Card>
 
       <Stepper steps={WIZARD_STEPS} current={0} />
 
@@ -156,7 +183,7 @@ export default async function ImportarPage({
                     </span>
                   )}
                   <a
-                    href={`${base}/ajustes/importar/${b.id}/resultado`}
+                    href={b.group_id ? `${base}/ajustes/importar/linbis/${b.group_id}` : `${base}/ajustes/importar/${b.id}/resultado`}
                     className="text-[var(--color-primary)] hover:underline"
                   >
                     Ver

@@ -2,23 +2,28 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 
 // ─── Inputs ──────────────────────────────────────────────────────────────────
 
 const inputCls =
   "w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none transition focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20";
 
-export function Field({ label, name, type = "text", placeholder, hint, required = true, minLength, defaultValue, inputMode, pattern }: {
-  label: string; name: string; type?: string; placeholder?: string; hint?: string; required?: boolean; minLength?: number; defaultValue?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; pattern?: string;
+export function Field({ label, name, type = "text", placeholder, hint, required = true, minLength, defaultValue, inputMode, pattern, "aria-label": ariaLabel }: {
+  label: string; name: string; type?: string; placeholder?: string; hint?: string; required?: boolean; minLength?: number; defaultValue?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; pattern?: string; "aria-label"?: string;
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-[var(--color-text)]">
-        {label}{!required && <span className="font-normal text-[var(--color-text-muted)]"> (opcional)</span>}
-      </span>
+      {label && (
+        <span className="mb-1 block text-sm font-medium text-[var(--color-text)]">
+          {label}{!required && <span className="font-normal text-[var(--color-text-muted)]"> (opcional)</span>}
+        </span>
+      )}
       <input
         name={name} type={type} placeholder={placeholder} required={required} minLength={minLength}
-        defaultValue={defaultValue} inputMode={inputMode} pattern={pattern} className={inputCls}
+        defaultValue={defaultValue} inputMode={inputMode} pattern={pattern}
+        aria-label={ariaLabel ?? label ?? placeholder}
+        className={inputCls}
       />
       {hint && <span className="mt-1 block text-xs text-[var(--color-text-muted)]">{hint}</span>}
     </label>
@@ -30,9 +35,11 @@ export function Select({ label, name, options, defaultValue, required = true }: 
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-[var(--color-text)]">
-        {label}{!required && <span className="font-normal text-[var(--color-text-muted)]"> (opcional)</span>}
-      </span>
+      {label && (
+        <span className="mb-1 block text-sm font-medium text-[var(--color-text)]">
+          {label}{!required && <span className="font-normal text-[var(--color-text-muted)]"> (opcional)</span>}
+        </span>
+      )}
       <select name={name} defaultValue={defaultValue} className={inputCls}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -45,9 +52,11 @@ export function Textarea({ label, name, placeholder, hint, required = true, rows
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-[var(--color-text)]">
-        {label}{!required && <span className="font-normal text-[var(--color-text-muted)]"> (opcional)</span>}
-      </span>
+      {label && (
+        <span className="mb-1 block text-sm font-medium text-[var(--color-text)]">
+          {label}{!required && <span className="font-normal text-[var(--color-text-muted)]"> (opcional)</span>}
+        </span>
+      )}
       <textarea
         name={name} placeholder={placeholder} required={required} rows={rows} defaultValue={defaultValue}
         className={`${inputCls} resize-y`}
@@ -75,6 +84,18 @@ export function Button({ children, variant = "primary", type = "submit", disable
     <button type={type} disabled={disabled} title={title} onClick={onClick}
       className={`min-h-[44px] rounded-[var(--radius)] px-4 py-2.5 text-sm font-semibold transition ${buttonCls[variant]}${disabled ? " cursor-not-allowed opacity-50" : ""}`}>
       {children}
+    </button>
+  );
+}
+
+export function SubmitButton({ children, variant = "primary", pendingText = "Guardando…" }: {
+  children: ReactNode; variant?: ButtonVariant; pendingText?: string;
+}) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending}
+      className={`min-h-[44px] rounded-[var(--radius)] px-4 py-2.5 text-sm font-semibold transition ${buttonCls[variant]}${pending ? " cursor-not-allowed opacity-50" : ""}`}>
+      {pending ? pendingText : children}
     </button>
   );
 }

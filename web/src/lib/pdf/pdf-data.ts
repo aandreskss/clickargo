@@ -2,6 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TenantBranding, PdfTemplate } from "./types";
 
+type DocKind =
+  | "quote" | "arrival_notice" | "pre_invoice"
+  | "bl" | "hbl" | "awb" | "hawb"
+  | "booking_request" | "booking_confirmation"
+  | "sales_sheet" | "shipping_instructions";
+
 const DEFAULT_TEMPLATE: PdfTemplate = {
   show_logo:    true,
   footer_text:  "",
@@ -55,7 +61,7 @@ export async function getTenantBranding(
 export async function getDocumentTemplate(
   supabase: SupabaseClient,
   tenantId: string,
-  kind: "quote" | "arrival_notice" | "pre_invoice",
+  kind: DocKind,
 ): Promise<PdfTemplate> {
   const { data } = await supabase
     .from("document_templates")
@@ -74,4 +80,61 @@ export async function getDocumentTemplate(
     terms_text:    typeof cfg.terms_text === "string" ? cfg.terms_text : "",
     primary_color: typeof cfg.primary_color === "string" ? cfg.primary_color : "#1D4ED8",
   };
+}
+
+/**
+ * Guarda un PDF generado en el bucket privado `documents` e inserta una fila
+ * en `shipment_documents`. Devuelve el ID del documento creado.
+ *
+ * Usa adminClient para bypassar RLS en Storage (el archivo se guarda server-side
+ * con permisos de servicio; los metadatos se insertan con RLS normal).
+ */
+export async function savePdfToStorage(params: {
+  adminSupabase: SupabaseClient;   // createAdminClient() — solo Storage upload
+  userSupabase:  SupabaseClient;   // createClient()      — INSERT con RLS
+  tenantId:   string;
+  uploaderId: string;
+  shipmentId?: string;
+  quoteId?:    string;
+  kind:   string;
+  title:  string;
+  buffer: Uint8Array;
+}): Promise<string> {
+  const { adminSupabase, userSupabase, tenantId, uploaderId, shipmentId, quoteId, kind, title, buffer } = params;
+
+  const date     = new Date().toISOString().slice(0, 10);
+  const uid      = crypto.randomUUID();
+  const folder   = shipmentId ?? quoteId ?? tenantId;
+  const path     = `${tenantId}/${folder}/${kind}-${date}-${uid}.pdf`;
+
+  const { error: upErr } = await adminSupabase.storage
+    .from("documents")
+    .upload(path, buffer, { contentType: "application/pdf", upsert: false });
+
+  if (upErr) throw new Error(`Storage upload failed: ${upErr.message}`);
+
+  const { data: doc, error: dbErr } = await userSupabase
+    .from("shipment_documents")
+    .insert({
+      tenant_id:          tenantId,
+      shipment_id:        shipmentId ?? null,
+      quote_id:           quoteId ?? null,
+      kind,
+      title:              title.slice(0, 200),
+      storage_path:       path,
+      mime_type:          "application/pdf",
+      size_bytes:         buffer.byteLength,
+      scan_status:        "clean",
+      visible_to_customer: false,
+      uploaded_by:        uploaderId,
+    })
+    .select("id")
+    .single();
+
+  if (dbErr || !doc) {
+    await adminSupabase.storage.from("documents").remove([path]);
+    throw new Error(`DB insert failed: ${dbErr?.message}`);
+  }
+
+  return doc.id as string;
 }

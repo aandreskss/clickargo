@@ -11,18 +11,25 @@ import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { nextStage, canAdvance, TERMINAL_STAGES, type StageKey } from "@/lib/stage-rules";
 import { validateISO6346 } from "@/lib/container-validation";
-import { advanceStage, cancelShipment } from "@/app/actions/shipments";
+import { advanceStage, cancelShipment, updateShipmentDates } from "@/app/actions/shipments";
 import { assignMasterToShipment } from "@/app/actions/masters";
 import { createCharge, deleteCharge, importFromQuote } from "@/app/actions/charges";
 import { can } from "@/lib/permissions";
 import { createPreInvoice } from "@/app/actions/pre-invoices";
-import { uploadShipmentDocument, deleteShipmentDocument, sendArrivalNoticePdf, toggleDocumentVisibility } from "@/app/actions/documents";
+import {
+  uploadShipmentDocument, deleteShipmentDocument, sendArrivalNoticePdf, toggleDocumentVisibility,
+  generateBlPdf, generateHblPdf, generateAwbPdf, generateHawbPdf,
+  generateBookingRequestPdf, generateBookingConfirmationPdf,
+  generateSalesSheetPdf, generateShippingInstructionsPdf,
+} from "@/app/actions/documents";
 import { createStorageStay, releaseStorageStay, createChargeFromStay, deleteStorageStay } from "@/app/actions/storage";
 import { calcStay } from "@/lib/storage-math";
 import { SendEmailTrigger } from "@/components/send-email-trigger";
 import { FileDropZone } from "@/components/file-drop-zone";
+import { ConfirmAction } from "@/components/confirm-action";
 import CargoForm from "./cargo-form";
-import { generateTrackingLink, revokeTrackingLink } from "@/app/actions/portal";
+import { generateTrackingLink, revokeTrackingLink, enqueueManualNotification } from "@/app/actions/portal";
+import { tenantExternalUrl } from "@/lib/tenant-url";
 
 export default async function FichaEmbarque({
   params,
@@ -33,6 +40,7 @@ export default async function FichaEmbarque({
 }) {
   const { slug, id } = await params;
   const { ok, error, tab = "resumen", tracking_token } = await searchParams;
+  const activeTab = ["resumen","carga","tramites","cargos","almacenaje","documentos","historial","tracking"].includes(tab) ? tab : "resumen";
   const okMsg    = decode(ok);
   const errorMsg = decode(error);
 
@@ -58,7 +66,12 @@ export default async function FichaEmbarque({
                cargo_description, packages, weight_kg, volume_cbm,
                customer_reference, notes, internal_notes,
                account_id, shipper_account_id, consignee_account_id,
-               notify_party_account_id, quote_id, master_id, created_at, updated_at`)
+               notify_party_account_id, quote_id, master_id, created_at, updated_at,
+               origin_agent_account_id, hbl_issued_by, freight_terms, customs_managed, customs_user_id,
+               declaracion_num, liquidacion_num, declaracion_date, arrival_manifest_date,
+               verificacion_date, caja_request_date, igra_num, igra_date, despacho_date,
+               booking_date, container_cutoff_date, docs_cutoff_date,
+               container_return_date, vgm_date`)
       .eq("id", id)
       .maybeSingle(),
     supabase.from("shipment_containers")
@@ -107,6 +120,7 @@ export default async function FichaEmbarque({
     ship.shipper_account_id,
     ship.consignee_account_id,
     ship.notify_party_account_id,
+    ship.origin_agent_account_id,
   ].filter(Boolean) as string[];
 
   const portCodes = [ship.origin_port_id, ship.destination_port_id].filter(Boolean) as string[];
@@ -153,11 +167,18 @@ export default async function FichaEmbarque({
           .in("shipment_charge_id", (await supabase.from("shipment_charges").select("id").eq("shipment_id", id)).data?.map((c) => c.id) ?? [])
       : Promise.resolve({ data: null }),
     supabase.from("charge_types").select("code, name, default_unit, itbis_aplica"),
-    supabase.from("accounts").select("id, name").eq("tenant_id", tenant.id).limit(200),
+    supabase.from("accounts").select("id, name, kind").eq("tenant_id", tenant.id).limit(200),
     canSeeCosts
       ? supabase.from("shipment_margin").select("currency, venta, costo, margen, margen_pct").eq("shipment_id", id)
       : Promise.resolve({ data: null }),
   ]);
+
+  const { data: customsBrokers } = await supabase
+    .from("memberships")
+    .select("user_id, profiles(full_name)")
+    .eq("tenant_id", tenant.id)
+    .eq("role", "customs_broker")
+    .eq("is_active", true);
 
   // Tracking link (para sección en tab Resumen)
   const { data: trackingLink } = await supabase
@@ -212,13 +233,13 @@ export default async function FichaEmbarque({
   const TABS = [
     { value: "resumen",    label: "Resumen",             href: `${baseUrl}?tab=resumen`    },
     { value: "carga",      label: "Carga y contenedores", href: `${baseUrl}?tab=carga`      },
+    { value: "tramites",   label: "Trámites",            href: `${baseUrl}?tab=tramites`   },
     { value: "cargos",     label: "Cargos",              href: `${baseUrl}?tab=cargos`     },
     { value: "almacenaje", label: "Almacenaje",          href: `${baseUrl}?tab=almacenaje` },
     { value: "documentos", label: "Documentos",          href: `${baseUrl}?tab=documentos` },
     { value: "historial",  label: "Historial",           href: `${baseUrl}?tab=historial`  },
     { value: "tracking",   label: "Tracking",            href: `${baseUrl}?tab=tracking`   },
   ];
-  const activeTab = ["resumen","carga","cargos","almacenaje","documentos","historial","tracking"].includes(tab) ? tab : "resumen";
 
   // Helpers para tab Cargos
   const fmtMoney = (n: number, cur = "USD") =>
@@ -428,6 +449,20 @@ export default async function FichaEmbarque({
             />
           </div>
 
+          {/* Notificar al cliente */}
+          {ship.account_id && can(membership?.role ?? "viewer", "shipments", "edit") && (
+            <div className="mt-4 border-t border-[var(--color-border)] pt-4">
+              <h3 className="mb-2 text-sm font-semibold">Notificar al cliente</h3>
+              <p className="mb-2 text-xs text-[var(--color-text-muted)]">
+                Envía un aviso de actualización al correo configurado en las preferencias del cliente.
+              </p>
+              <form action={enqueueManualNotification}>
+                <input type="hidden" name="shipment_id" value={id} />
+                <Button type="submit" variant="secondary">Enviar notificación</Button>
+              </form>
+            </div>
+          )}
+
           {/* Enlace público de seguimiento */}
           <div className="mt-4 border-t border-[var(--color-border)] pt-4">
             <h3 className="mb-2 text-sm font-semibold">Enlace público de seguimiento</h3>
@@ -435,7 +470,7 @@ export default async function FichaEmbarque({
               <div className="mb-3 rounded bg-[var(--color-surface-subtle)] p-3 text-sm">
                 <p className="mb-1 font-medium text-[var(--color-text)]">Enlace generado (cópialo ahora — no volverá a mostrarse):</p>
                 <code className="break-all text-xs">
-                  {`https://${slug}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000"}/seguimiento/${tracking_token}`}
+                  {tenantExternalUrl(slug, `/seguimiento/${tracking_token}`)}
                 </code>
               </div>
             )}
@@ -549,6 +584,171 @@ export default async function FichaEmbarque({
           )}
         </div>
       )}
+
+      {/* ── Tab: Trámites ── */}
+      {activeTab === "tramites" && (() => {
+        const fmtDate = (d: string | null) => d ?? "";
+        const agents   = (allAccounts ?? []).filter((a) => a.kind === "agent");
+        const canEdit  = !isTerminal;
+        const isImport = ship.direction === "import" || !ship.direction;
+        const isExport = ship.direction === "export";
+
+        return (
+          <form action={updateShipmentDates} className="space-y-6">
+            <input type="hidden" name="id" value={id} />
+
+            {/* Agente de origen y BL */}
+            <Card>
+              <h2 className="mb-4 font-semibold text-[var(--color-text)]">Agente de origen y BL</h2>
+              <div className="grid gap-4 sm:grid-cols-2 text-sm">
+                <label className="block">
+                  <span className="mb-1 block font-medium text-[var(--color-text)]">Agente de origen</span>
+                  <select
+                    name="origin_agent_account_id"
+                    disabled={!canEdit}
+                    defaultValue={ship.origin_agent_account_id ?? ""}
+                    className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50"
+                  >
+                    <option value="">— Sin agente —</option>
+                    {agents.map((a) => (
+                      <option key={a.id} value={a.id}>{a.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block font-medium text-[var(--color-text)]">Origen del HBL/HAWB</span>
+                  <select
+                    name="hbl_issued_by"
+                    disabled={!canEdit}
+                    defaultValue={ship.hbl_issued_by ?? ""}
+                    className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50"
+                  >
+                    <option value="">— Sin especificar —</option>
+                    <option value="us">Nuestro (lo emitimos nosotros)</option>
+                    <option value="origin_agent">Del agente de origen</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block font-medium text-[var(--color-text)]">Flete</span>
+                  <select
+                    name="freight_terms"
+                    disabled={!canEdit}
+                    defaultValue={ship.freight_terms ?? ""}
+                    className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50"
+                  >
+                    <option value="">— Sin especificar —</option>
+                    <option value="prepaid">Prepago</option>
+                    <option value="collect">Por cobrar</option>
+                  </select>
+                </label>
+              </div>
+            </Card>
+
+            {/* Gestión aduanal */}
+            <Card>
+              <h2 className="mb-4 font-semibold text-[var(--color-text)]">Gestión aduanal</h2>
+              <div className="grid gap-4 sm:grid-cols-2 text-sm">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox" name="customs_managed" value="true"
+                    disabled={!canEdit}
+                    defaultChecked={ship.customs_managed ?? false}
+                    className="h-4 w-4 rounded border-[var(--color-border)] accent-[var(--color-primary)]"
+                  />
+                  <span className="font-medium text-[var(--color-text)]">Lleva gestión aduanal en destino</span>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block font-medium text-[var(--color-text)]">Agente aduanal asignado</span>
+                  <select
+                    name="customs_user_id"
+                    disabled={!canEdit}
+                    defaultValue={ship.customs_user_id ?? ""}
+                    className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50"
+                  >
+                    <option value="">— Sin asignar —</option>
+                    {(customsBrokers ?? []).map((m) => (
+                      <option key={m.user_id} value={m.user_id}>
+                        {(m.profiles as { full_name?: string } | null)?.full_name ?? m.user_id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </Card>
+
+            {/* Fechas de importación */}
+            {isImport && (
+              <Card>
+                <h2 className="mb-4 font-semibold text-[var(--color-text)]">Fechas de aduana (importación)</h2>
+                <div className="grid gap-4 sm:grid-cols-2 text-sm">
+                  <Field label="N° de declaración" name="declaracion_num" required={false} defaultValue={ship.declaracion_num ?? ""} />
+                  <Field label="N° de liquidación" name="liquidacion_num" required={false} defaultValue={ship.liquidacion_num ?? ""} />
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Fecha de declaración <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="declaracion_date" disabled={!canEdit} defaultValue={fmtDate(ship.declaracion_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Manifiesto de arribo <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="arrival_manifest_date" disabled={!canEdit} defaultValue={fmtDate(ship.arrival_manifest_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Verificación <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="verificacion_date" disabled={!canEdit} defaultValue={fmtDate(ship.verificacion_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Solicitud de caja <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="caja_request_date" disabled={!canEdit} defaultValue={fmtDate(ship.caja_request_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <Field label="N° IGRA" name="igra_num" required={false} defaultValue={ship.igra_num ?? ""} hint="Al registrar IGRA + fecha, el embarque pasa automáticamente a 'Liberado para entrega'." />
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Fecha IGRA <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="igra_date" disabled={!canEdit} defaultValue={fmtDate(ship.igra_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Fecha de despacho <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="despacho_date" disabled={!canEdit} defaultValue={fmtDate(ship.despacho_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                </div>
+              </Card>
+            )}
+
+            {/* Fechas de exportación */}
+            {isExport && (
+              <Card>
+                <h2 className="mb-4 font-semibold text-[var(--color-text)]">Fechas de exportación</h2>
+                <div className="grid gap-4 sm:grid-cols-2 text-sm">
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Fecha de booking <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="booking_date" disabled={!canEdit} defaultValue={fmtDate(ship.booking_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Corte de contenedor <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="container_cutoff_date" disabled={!canEdit} defaultValue={fmtDate(ship.container_cutoff_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Corte de documentos <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="docs_cutoff_date" disabled={!canEdit} defaultValue={fmtDate(ship.docs_cutoff_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Devolución de contenedor <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="container_return_date" disabled={!canEdit} defaultValue={fmtDate(ship.container_return_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block font-medium text-[var(--color-text)]">Fecha VGM <span className="font-normal text-[var(--color-text-muted)]">(opcional)</span></span>
+                    <input type="date" name="vgm_date" disabled={!canEdit} defaultValue={fmtDate(ship.vgm_date)} className="w-full rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-base text-[var(--color-text)] outline-none focus:border-[var(--color-border-focus)] focus:ring-2 focus:ring-[var(--color-border-focus)]/20 disabled:opacity-50" />
+                  </label>
+                </div>
+              </Card>
+            )}
+
+            {canEdit && (
+              <div>
+                <Button type="submit">Guardar trámites</Button>
+              </div>
+            )}
+          </form>
+        );
+      })()}
 
       {/* ── Tab: Historial ── */}
       {activeTab === "historial" && (
@@ -1101,6 +1301,59 @@ export default async function FichaEmbarque({
       {/* ── Tab: Documentos ── */}
       {activeTab === "documentos" && (
         <div className="space-y-4">
+          {can(membership?.role as Parameters<typeof can>[0], "shipments", "edit") && (
+            <Card>
+              <h2 className="mb-3 font-semibold text-[var(--color-text)]">Documentos del sistema</h2>
+              <p className="mb-4 text-sm text-[var(--color-text-muted)]">
+                Genera y archiva los documentos del embarque en formato PDF.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {ship.mode === "ocean" && (
+                  <>
+                    <form action={generateBlPdf}>
+                      <input type="hidden" name="shipment_id" value={id} />
+                      <Button variant="secondary" type="submit">Generar BL</Button>
+                    </form>
+                    {ship.hbl_issued_by === "us" && (
+                      <form action={generateHblPdf}>
+                        <input type="hidden" name="shipment_id" value={id} />
+                        <Button variant="secondary" type="submit">Generar HBL</Button>
+                      </form>
+                    )}
+                  </>
+                )}
+                {ship.mode === "air" && (
+                  <>
+                    <form action={generateAwbPdf}>
+                      <input type="hidden" name="shipment_id" value={id} />
+                      <Button variant="secondary" type="submit">Generar AWB</Button>
+                    </form>
+                    <form action={generateHawbPdf}>
+                      <input type="hidden" name="shipment_id" value={id} />
+                      <Button variant="secondary" type="submit">Generar HAWB</Button>
+                    </form>
+                  </>
+                )}
+                <form action={generateBookingRequestPdf}>
+                  <input type="hidden" name="shipment_id" value={id} />
+                  <Button variant="secondary" type="submit">Solicitud de Booking</Button>
+                </form>
+                <form action={generateBookingConfirmationPdf}>
+                  <input type="hidden" name="shipment_id" value={id} />
+                  <Button variant="secondary" type="submit">Confirmación de Booking</Button>
+                </form>
+                <form action={generateSalesSheetPdf}>
+                  <input type="hidden" name="shipment_id" value={id} />
+                  <Button variant="secondary" type="submit">Sales Sheet</Button>
+                </form>
+                <form action={generateShippingInstructionsPdf}>
+                  <input type="hidden" name="shipment_id" value={id} />
+                  <Button variant="secondary" type="submit">Instrucciones de Embarque</Button>
+                </form>
+              </div>
+            </Card>
+          )}
+
           <Card>
             <h2 className="mb-3 font-semibold text-[var(--color-text)]">Subir documento</h2>
             <FileDropZone
@@ -1168,16 +1421,14 @@ export default async function FichaEmbarque({
                         )}
                       </Td>
                       <Td>
-                        <form action={deleteShipmentDocument}>
-                          <input type="hidden" name="id" value={doc.id} />
-                          <input type="hidden" name="shipment_id" value={id} />
-                          <button
-                            type="submit"
-                            className="text-sm text-[var(--color-danger)] hover:underline"
-                          >
-                            Eliminar
-                          </button>
-                        </form>
+                        <ConfirmAction
+                          action={deleteShipmentDocument}
+                          hiddenInputs={{ id: doc.id, shipment_id: id }}
+                          triggerLabel="Eliminar"
+                          title="Eliminar documento"
+                          description={`¿Eliminar "${doc.title}"? Esta acción no se puede deshacer.`}
+                          confirmLabel="Eliminar"
+                        />
                       </Td>
                     </Tr>
                   );

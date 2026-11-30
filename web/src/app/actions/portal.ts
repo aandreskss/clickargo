@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, revokeUserSessions } from "@/lib/supabase/admin";
 import { tenantFromHost } from "@/lib/tenant";
+import { tenantBase, tenantExternalUrl } from "@/lib/tenant-url";
 import { errUrl, okUrl } from "@/lib/messages";
 import { checkLimit, inviteLimiter, loginLimiter } from "@/lib/rate-limit";
 import { getResendClient } from "@/lib/mail/resend";
@@ -39,11 +40,11 @@ export async function inviteCustomerToPortal(formData: FormData) {
 
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
+  const base     = await tenantBase();
   if (!tenant) redirect(errUrl("/", "error_generico"));
 
-  const BASE = `/clientes/${account_id}`;
+  const BASE = `${base}/clientes/${account_id}`;
 
-  // Rate limit 5 invitaciones por tenant/hora
   if (!(await checkLimit(inviteLimiter, `portal:${tenant.id}`))) {
     redirect(errUrl(BASE, "invitacion_limite"));
   }
@@ -51,7 +52,6 @@ export async function inviteCustomerToPortal(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(errUrl(BASE, "error_generico"));
 
-  // Verificar rol manager+
   const { data: m } = await supabase
     .from("memberships")
     .select("role")
@@ -63,7 +63,6 @@ export async function inviteCustomerToPortal(formData: FormData) {
     redirect(errUrl(BASE, "sin_permiso_ajustes"));
   }
 
-  // Generar token de 32 bytes: raw (no guardado), hash (guardado en BD)
   const rawToken  = randomBytes(32).toString("base64url");
   const tokenHash = sha256(rawToken);
 
@@ -77,9 +76,8 @@ export async function inviteCustomerToPortal(formData: FormData) {
 
   if (error) redirect(errUrl(BASE, "error_generico"));
 
-  // Enviar correo con el raw token (el correo incluye el enlace de aceptación)
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000";
-  const acceptUrl  = `https://${tenant.slug}.${rootDomain}/portal-accept?t=${rawToken}`;
+  // URL para el correo: siempre la URL pública completa del tenant
+  const acceptUrl = tenantExternalUrl(tenant.slug, `/portal-accept?t=${rawToken}`);
 
   const resend = getResendClient();
   if (resend) {
@@ -89,7 +87,7 @@ export async function inviteCustomerToPortal(formData: FormData) {
       from:    `${fromName} <${fromEmail}>`,
       to:      email.toLowerCase(),
       subject: `Invitación al portal de seguimiento — ${tenant.name ?? ""}`,
-      html:    `<p>Te han invitado al portal de seguimiento.</p>
+      html:    `<p>Te han invitado al portal de seguimiento de <strong>${tenant.name ?? ""}</strong>.</p>
                <p><a href="${acceptUrl}">Crear tu contraseña y acceder</a></p>
                <p>Este enlace vence en 48 horas.</p>`,
     });
@@ -102,18 +100,17 @@ export async function inviteCustomerToPortal(formData: FormData) {
 // ── Aceptar invitación (pública, sin sesión) ───────────────────────────────
 
 export async function acceptPortalInvitation(formData: FormData) {
+  const base   = await tenantBase();
   const parsed = AcceptInvitationSchema.safeParse({
     token:    str(formData, "token"),
     password: str(formData, "password"),
   });
-  // Misma respuesta para input inválido y token inválido (sin enumeración)
-  if (!parsed.success) redirect(errUrl("/portal-accept", "invitacion_invalida"));
+  if (!parsed.success) redirect(errUrl(`${base}/portal-accept`, "invitacion_invalida"));
   const { token, password } = parsed.data;
 
   const tokenHash = sha256(token);
   const admin     = createAdminClient();
 
-  // Buscar invitación válida (no aceptada, no expirada)
   const { data: inv } = await admin
     .from("portal_invitations")
     .select("id, tenant_id, account_id, email, accepted_at, expires_at")
@@ -121,11 +118,9 @@ export async function acceptPortalInvitation(formData: FormData) {
     .maybeSingle();
 
   if (!inv || inv.accepted_at || new Date(inv.expires_at) < new Date()) {
-    redirect(errUrl("/portal-accept", "invitacion_invalida"));
+    redirect(errUrl(`${base}/portal-accept`, "invitacion_invalida"));
   }
 
-  // Buscar o crear usuario en Supabase Auth
-  // Intentamos crear primero; si ya existe (error de email duplicado), lo buscamos por REST
   const { data: newUser, error: createErr } = await admin.auth.admin.createUser({
     email:         inv.email.toLowerCase(),
     password,
@@ -135,7 +130,6 @@ export async function acceptPortalInvitation(formData: FormData) {
   let userId: string;
 
   if (createErr) {
-    // Usuario ya existía — buscar por email vía REST del admin de Supabase
     const lookupRes = await fetch(
       `${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users?email=${encodeURIComponent(inv.email.toLowerCase())}`,
       {
@@ -145,17 +139,16 @@ export async function acceptPortalInvitation(formData: FormData) {
         },
       },
     );
-    if (!lookupRes.ok) redirect(errUrl("/portal-accept", "error_generico"));
+    if (!lookupRes.ok) redirect(errUrl(`${base}/portal-accept`, "error_generico"));
     const lookupData = await lookupRes.json() as { users?: Array<{ id: string }> };
     const existingId = lookupData.users?.[0]?.id;
-    if (!existingId) redirect(errUrl("/portal-accept", "error_generico"));
+    if (!existingId) redirect(errUrl(`${base}/portal-accept`, "error_generico"));
     userId = existingId;
   } else {
-    if (!newUser?.user) redirect(errUrl("/portal-accept", "error_generico"));
+    if (!newUser?.user) redirect(errUrl(`${base}/portal-accept`, "error_generico"));
     userId = newUser.user.id;
   }
 
-  // Crear membresía con role='customer'
   const { error: memErr } = await admin.from("memberships").insert({
     tenant_id:  inv.tenant_id,
     user_id:    userId,
@@ -164,45 +157,44 @@ export async function acceptPortalInvitation(formData: FormData) {
     is_active:  true,
   });
 
-  // 23505 = membresía duplicada (ya es cliente de este tenant/account)
   if (memErr && memErr.code !== "23505") {
-    redirect(errUrl("/portal-accept", "error_generico"));
+    redirect(errUrl(`${base}/portal-accept`, "error_generico"));
   }
 
-  // Marcar invitación como aceptada
   await admin
     .from("portal_invitations")
     .update({ accepted_at: new Date().toISOString() })
     .eq("id", inv.id);
 
-  redirect(okUrl("/portal-login", "invitacion_enviada"));
+  redirect(okUrl(`${base}/portal-login`, "invitacion_enviada"));
 }
 
 // ── Login del portal (pública, sin sesión) ─────────────────────────────────
 
 export async function loginPortal(formData: FormData) {
-  const ip = (await headers()).get("x-forwarded-for") ?? "unknown";
+  const ip   = (await headers()).get("x-forwarded-for") ?? "unknown";
+  const base = await tenantBase();
+
   if (!(await checkLimit(loginLimiter, ip))) {
-    redirect(errUrl("/portal-login", "credenciales_invalidas"));
+    redirect(errUrl(`${base}/portal-login`, "credenciales_invalidas"));
   }
 
   const parsed = LoginPortalSchema.safeParse({
     email:    str(formData, "email"),
     password: str(formData, "password"),
   });
-  if (!parsed.success) redirect(errUrl("/portal-login", "credenciales_invalidas"));
+  if (!parsed.success) redirect(errUrl(`${base}/portal-login`, "credenciales_invalidas"));
   const { email, password } = parsed.data;
 
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
-  if (!tenant) redirect(errUrl("/portal-login", "error_generico"));
+  if (!tenant) redirect(errUrl(`${base}/portal-login`, "error_generico"));
 
   const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
-  if (signInErr) redirect(errUrl("/portal-login", "credenciales_invalidas"));
+  if (signInErr) redirect(errUrl(`${base}/portal-login`, "credenciales_invalidas"));
 
-  // Verificar que el usuario tiene membresía activa de tipo customer en este tenant
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(errUrl("/portal-login", "credenciales_invalidas"));
+  if (!user) redirect(errUrl(`${base}/portal-login`, "credenciales_invalidas"));
 
   const { data: m } = await supabase
     .from("memberships")
@@ -214,10 +206,19 @@ export async function loginPortal(formData: FormData) {
 
   if (!m || !m.is_active) {
     await supabase.auth.signOut();
-    redirect(errUrl("/portal-login", "credenciales_invalidas"));
+    redirect(errUrl(`${base}/portal-login`, "credenciales_invalidas"));
   }
 
-  redirect("/portal");
+  redirect(`${base}/portal`);
+}
+
+// ── Cerrar sesión del portal ───────────────────────────────────────────────
+
+export async function signOutPortal() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  const base = await tenantBase();
+  redirect(`${base}/portal-login`);
 }
 
 // ── Revocar acceso al portal ───────────────────────────────────────────────
@@ -226,15 +227,16 @@ export async function revokePortalAccess(formData: FormData) {
   const parsed = RevokePortalAccessSchema.safeParse({
     membership_id: str(formData, "membership_id"),
   });
-  if (!parsed.success) redirect(errUrl("/", "error_generico"));
+  const base = await tenantBase();
+  if (!parsed.success) redirect(errUrl(`${base}/`, "error_generico"));
   const { membership_id } = parsed.data;
 
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
-  if (!tenant) redirect(errUrl("/", "error_generico"));
+  if (!tenant) redirect(errUrl(`${base}/`, "error_generico"));
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(errUrl("/", "error_generico"));
+  if (!user) redirect(errUrl(`${base}/`, "error_generico"));
 
   const { data: requester } = await supabase
     .from("memberships")
@@ -244,7 +246,7 @@ export async function revokePortalAccess(formData: FormData) {
     .maybeSingle();
 
   if (!requester || !["owner", "admin", "manager"].includes(requester.role)) {
-    redirect(errUrl("/", "sin_permiso_ajustes"));
+    redirect(errUrl(`${base}/`, "sin_permiso_ajustes"));
   }
 
   const { data: target } = await supabase
@@ -255,7 +257,7 @@ export async function revokePortalAccess(formData: FormData) {
     .eq("role", "customer")
     .maybeSingle();
 
-  if (!target) redirect(errUrl("/", "error_generico"));
+  if (!target) redirect(errUrl(`${base}/`, "error_generico"));
 
   await supabase
     .from("memberships")
@@ -264,9 +266,9 @@ export async function revokePortalAccess(formData: FormData) {
 
   await revokeUserSessions(target.user_id);
 
-  const BASE = `/clientes/${target.account_id}`;
-  revalidatePath(BASE);
-  redirect(okUrl(BASE, "portal_acceso_revocado"));
+  const ACCT = `${base}/clientes/${target.account_id}`;
+  revalidatePath(ACCT);
+  redirect(okUrl(ACCT, "portal_acceso_revocado"));
 }
 
 // ── Generar enlace público de seguimiento ──────────────────────────────────
@@ -275,14 +277,15 @@ export async function generateTrackingLink(formData: FormData) {
   const parsed = TrackingLinkSchema.safeParse({
     shipment_id: str(formData, "shipment_id"),
   });
-  if (!parsed.success) redirect(errUrl("/", "error_generico"));
+  const base = await tenantBase();
+  if (!parsed.success) redirect(errUrl(`${base}/`, "error_generico"));
   const { shipment_id } = parsed.data;
 
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
-  if (!tenant) redirect(errUrl("/", "error_generico"));
+  if (!tenant) redirect(errUrl(`${base}/`, "error_generico"));
 
-  const BASE = `/embarques/${shipment_id}`;
+  const BASE = `${base}/embarques/${shipment_id}`;
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(errUrl(BASE, "error_generico"));
@@ -290,7 +293,6 @@ export async function generateTrackingLink(formData: FormData) {
   const rawToken  = randomBytes(32).toString("base64url");
   const tokenHash = sha256(rawToken);
 
-  // UPSERT: reemplaza enlace anterior si ya existía para este embarque
   const { error } = await supabase.from("tracking_links").upsert(
     {
       tenant_id:   tenant.id,
@@ -306,8 +308,6 @@ export async function generateTrackingLink(formData: FormData) {
   if (error) redirect(errUrl(BASE, "error_generico"));
 
   revalidatePath(BASE);
-  // Incluir el raw token en el redirect para mostrarlo una sola vez al staff.
-  // El token NO se guarda en BD; esta es la única oportunidad de compartirlo.
   redirect(`${BASE}?ok=enlace_generado&tracking_token=${rawToken}`);
 }
 
@@ -317,14 +317,15 @@ export async function revokeTrackingLink(formData: FormData) {
   const parsed = TrackingLinkSchema.safeParse({
     shipment_id: str(formData, "shipment_id"),
   });
-  if (!parsed.success) redirect(errUrl("/", "error_generico"));
+  const base = await tenantBase();
+  if (!parsed.success) redirect(errUrl(`${base}/`, "error_generico"));
   const { shipment_id } = parsed.data;
 
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
-  if (!tenant) redirect(errUrl("/", "error_generico"));
+  if (!tenant) redirect(errUrl(`${base}/`, "error_generico"));
 
-  const BASE = `/embarques/${shipment_id}`;
+  const BASE = `${base}/embarques/${shipment_id}`;
 
   const { error } = await supabase
     .from("tracking_links")
@@ -338,24 +339,25 @@ export async function revokeTrackingLink(formData: FormData) {
   redirect(okUrl(BASE, "enlace_revocado"));
 }
 
-// ── Guardar preferencias de notificación ───────────────────────────────────
+// ── Guardar preferencias de notificación (staff) ───────────────────────────
 
 export async function upsertNotificationPreferences(formData: FormData) {
+  const base   = await tenantBase();
   const parsed = NotificationPrefsSchema.safeParse({
     account_id: str(formData, "account_id"),
     kind:       str(formData, "kind"),
     enabled:    str(formData, "enabled"),
     emails:     str(formData, "emails"),
   });
-  if (!parsed.success) redirect(errUrl("/ajustes/notificaciones", "error_generico"));
+  if (!parsed.success) redirect(errUrl(`${base}/ajustes/notificaciones`, "error_generico"));
   const { account_id, kind, enabled, emails } = parsed.data;
 
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
-  if (!tenant) redirect(errUrl("/ajustes/notificaciones", "error_generico"));
+  if (!tenant) redirect(errUrl(`${base}/ajustes/notificaciones`, "error_generico"));
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(errUrl("/ajustes/notificaciones", "error_generico"));
+  if (!user) redirect(errUrl(`${base}/ajustes/notificaciones`, "error_generico"));
 
   const { data: m } = await supabase
     .from("memberships")
@@ -365,7 +367,7 @@ export async function upsertNotificationPreferences(formData: FormData) {
     .maybeSingle();
 
   if (!m || !["owner", "admin", "manager"].includes(m.role)) {
-    redirect(errUrl("/ajustes/notificaciones", "sin_permiso_ajustes"));
+    redirect(errUrl(`${base}/ajustes/notificaciones`, "sin_permiso_ajustes"));
   }
 
   const { error } = await supabase.from("notification_preferences").upsert(
@@ -373,8 +375,55 @@ export async function upsertNotificationPreferences(formData: FormData) {
     { onConflict: "tenant_id,account_id,event_kind" },
   );
 
-  if (error) redirect(errUrl("/ajustes/notificaciones", "error_generico"));
+  if (error) redirect(errUrl(`${base}/ajustes/notificaciones`, "error_generico"));
 
-  revalidatePath("/ajustes/notificaciones");
-  redirect(okUrl("/ajustes/notificaciones", "prefs_guardadas"));
+  revalidatePath(`${base}/ajustes/notificaciones`);
+  redirect(okUrl(`${base}/ajustes/notificaciones`, "prefs_guardadas"));
+}
+
+// ── Encolar notificación manual (staff) ───────────────────────────────────
+
+export async function enqueueManualNotification(formData: FormData) {
+  const base       = await tenantBase();
+  const shipmentId = str(formData, "shipment_id");
+  if (!/^[0-9a-f-]{36}$/i.test(shipmentId)) {
+    redirect(errUrl(`${base}/`, "error_generico"));
+  }
+
+  const supabase = await createClient();
+  const BASE     = `${base}/embarques/${shipmentId}`;
+
+  const { error } = await supabase.rpc("enqueue_manual_notification", {
+    _shipment_id: shipmentId,
+  });
+
+  if (error) {
+    if (error.message?.includes("no_account") || error.message?.includes("not_staff")) {
+      redirect(errUrl(BASE, "notificacion_sin_prefs"));
+    }
+    redirect(errUrl(BASE, "error_generico"));
+  }
+
+  revalidatePath(BASE);
+  redirect(okUrl(BASE, "notificacion_encolada"));
+}
+
+// ── Activar/desactivar notificaciones (cliente) ────────────────────────────
+
+export async function customerToggleNotification(formData: FormData) {
+  const base    = await tenantBase();
+  const kind    = str(formData, "kind");
+  const enabled = str(formData, "enabled") === "true";
+
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc("customer_toggle_notification", {
+    _kind:    kind,
+    _enabled: enabled,
+  });
+
+  if (error) redirect(errUrl(`${base}/portal/preferencias`, "error_generico"));
+
+  revalidatePath(`${base}/portal/preferencias`);
+  redirect(okUrl(`${base}/portal/preferencias`, "prefs_cliente_guardadas"));
 }

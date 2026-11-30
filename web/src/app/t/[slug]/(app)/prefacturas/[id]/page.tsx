@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { voidPreInvoice, markInvoiced, sendToErp } from "@/app/actions/pre-invoices";
 import { SendEmailTrigger } from "@/components/send-email-trigger";
 import { sendPreInvoicePdf } from "@/app/actions/documents";
+import { ConfirmAction } from "@/components/confirm-action";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -57,7 +58,7 @@ export default async function FichaPreFactura({
   const [{ data: pi }, { data: lines }] = await Promise.all([
     supabase
       .from("pre_invoices")
-      .select("id, number, status, currency, subtotal, tax_total, total, exchange_rate, notes, erp_provider, erp_document_ref, sent_at, created_at, account_id, created_by")
+      .select("id, number, status, currency, subtotal, tax_total, total, totals_by_currency, exchange_rate, notes, erp_provider, erp_document_ref, sent_at, created_at, account_id, created_by")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -152,7 +153,7 @@ export default async function FichaPreFactura({
           </div>
           <div>
             <dt className="font-medium text-[var(--color-text-muted)]">Moneda</dt>
-            <dd className="text-[var(--color-text)]">{pi.currency}</dd>
+            <dd className="text-[var(--color-text)]">{pi.currency ?? "Mixta (USD + DOP)"}</dd>
           </div>
           {pi.exchange_rate && (
             <div>
@@ -229,18 +230,44 @@ export default async function FichaPreFactura({
 
           {/* Totales */}
           <div className="border-t border-[var(--color-border)] p-4 flex flex-col items-end gap-1 text-sm">
-            <div className="flex gap-8">
-              <span className="text-[var(--color-text-muted)]">Subtotal</span>
-              <span className="font-medium w-32 text-right">{fmtMoney(Number(pi.subtotal), pi.currency)}</span>
-            </div>
-            <div className="flex gap-8">
-              <span className="text-[var(--color-text-muted)]">Impuesto</span>
-              <span className="font-medium w-32 text-right">{fmtMoney(Number(pi.tax_total), pi.currency)}</span>
-            </div>
-            <div className="flex gap-8 border-t border-[var(--color-border)] pt-1 mt-1">
-              <span className="font-semibold text-[var(--color-text)]">TOTAL</span>
-              <span className="font-bold text-lg w-32 text-right">{fmtMoney(Number(pi.total), pi.currency)}</span>
-            </div>
+            {Array.isArray(pi.totals_by_currency) && pi.totals_by_currency.length > 1 ? (
+              // Monedas mixtas: mostrar un bloque por moneda
+              <>
+                {(pi.totals_by_currency as Array<{ currency: string; subtotal: number; tax_total: number; total: number }>).map((t) => (
+                  <div key={t.currency} className="mb-3 w-full max-w-xs">
+                    <p className="mb-1 text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">{t.currency}</p>
+                    <div className="flex gap-8">
+                      <span className="text-[var(--color-text-muted)]">Subtotal</span>
+                      <span className="font-medium w-32 text-right">{fmtMoney(Number(t.subtotal), t.currency)}</span>
+                    </div>
+                    <div className="flex gap-8">
+                      <span className="text-[var(--color-text-muted)]">Impuesto</span>
+                      <span className="font-medium w-32 text-right">{fmtMoney(Number(t.tax_total), t.currency)}</span>
+                    </div>
+                    <div className="flex gap-8 border-t border-[var(--color-border)] pt-1 mt-1">
+                      <span className="font-semibold text-[var(--color-text)]">Total {t.currency}</span>
+                      <span className="font-bold w-32 text-right">{fmtMoney(Number(t.total), t.currency)}</span>
+                    </div>
+                  </div>
+                ))}
+              </>
+            ) : (
+              // Moneda única
+              <>
+                <div className="flex gap-8">
+                  <span className="text-[var(--color-text-muted)]">Subtotal</span>
+                  <span className="font-medium w-32 text-right">{fmtMoney(Number(pi.subtotal), pi.currency ?? "USD")}</span>
+                </div>
+                <div className="flex gap-8">
+                  <span className="text-[var(--color-text-muted)]">Impuesto</span>
+                  <span className="font-medium w-32 text-right">{fmtMoney(Number(pi.tax_total), pi.currency ?? "USD")}</span>
+                </div>
+                <div className="flex gap-8 border-t border-[var(--color-border)] pt-1 mt-1">
+                  <span className="font-semibold text-[var(--color-text)]">TOTAL</span>
+                  <span className="font-bold text-lg w-32 text-right">{fmtMoney(Number(pi.total), pi.currency ?? "USD")}</span>
+                </div>
+              </>
+            )}
           </div>
         </Card>
       )}
@@ -271,10 +298,16 @@ export default async function FichaPreFactura({
           <p className="mb-3 text-sm text-[var(--color-text-muted)]">
             Los cargos quedarán disponibles para ser prefacturados de nuevo.
           </p>
-          <form action={voidPreInvoice}>
-            <input type="hidden" name="id" value={id} />
-            <Button variant="secondary" type="submit">Anular prefactura</Button>
-          </form>
+          <ConfirmAction
+            action={voidPreInvoice}
+            hiddenInputs={{ id }}
+            triggerLabel="Anular prefactura"
+            triggerClassName="min-h-[44px] rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
+            title="Anular prefactura"
+            description="Esta acción anulará la prefactura y liberará los cargos para ser prefacturados de nuevo. No se puede deshacer."
+            confirmLabel="Anular"
+            confirmVariant="danger"
+          />
         </Card>
       )}
 

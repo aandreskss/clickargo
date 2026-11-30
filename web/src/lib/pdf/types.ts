@@ -120,3 +120,163 @@ export type PreInvoicePdfData = {
   };
   lines: PreInvoiceLineItem[];
 };
+
+// ── Tipos para documentos de embarque generados por el sistema ────────────
+
+export type BlContainer = {
+  type: string;
+  number: string | null;
+  seal:   string | null;
+  weightKg: number | null;
+};
+
+export type BlPdfData = {
+  branding: TenantBranding;
+  template: PdfTemplate;
+  isHbl: boolean;
+  blNumber: string;
+  bookingNumber: string | null;
+  shipperName: string;
+  shipperAddress: string | null;
+  shipperEmail: string | null;
+  consigneeName: string;
+  consigneeAddress: string | null;
+  consigneeEmail: string | null;
+  notifyPartyName: string | null;
+  notifyPartyAddress: string | null;
+  originPort: string;
+  destPort: string;
+  vessel: string | null;
+  voyage: string | null;
+  etd: string | null;
+  eta: string | null;
+  freightTerms: "prepaid" | "collect" | null;
+  incoterm: string | null;
+  cargoDescription: string | null;
+  packages: number | null;
+  weightKg: number | null;
+  volumeCbm: number | null;
+  containers: BlContainer[];
+};
+
+export type AwbPdfData = {
+  branding: TenantBranding;
+  template: PdfTemplate;
+  isHawb: boolean;
+  awbNumber: string;
+  shipperName: string;
+  shipperAddress: string | null;
+  consigneeName: string;
+  consigneeAddress: string | null;
+  notifyPartyName: string | null;
+  originPort: string;
+  destPort: string;
+  airline: string | null;
+  flightNumber: string | null;
+  etd: string | null;
+  eta: string | null;
+  freightTerms: "prepaid" | "collect" | null;
+  cargoDescription: string | null;
+  packages: number | null;
+  weightKg: number | null;
+  volumeCbm: number | null;
+};
+
+export type BookingContainer = {
+  type: string;
+  quantity: number;
+};
+
+export type BookingRequestData = {
+  branding: TenantBranding;
+  template: PdfTemplate;
+  shipmentNumber: string;
+  bookingNumber: string | null;
+  carrierName: string | null;
+  originPort: string;
+  destPort: string;
+  etd: string | null;
+  mode: string;
+  cargoDescription: string | null;
+  packages: number | null;
+  weightKg: number | null;
+  volumeCbm: number | null;
+  containers: BookingContainer[];
+  specialInstructions: string | null;
+};
+
+export type BookingConfirmationData = {
+  branding: TenantBranding;
+  template: PdfTemplate;
+  shipmentNumber: string;
+  bookingNumber: string | null;
+  vessel: string | null;
+  voyage: string | null;
+  originPort: string;
+  destPort: string;
+  etd: string | null;
+  eta: string | null;
+  clientName: string;
+  clientEmail: string | null;
+  cargoDescription: string | null;
+  packages: number | null;
+  weightKg: number | null;
+  containers: Array<{ type: string; number: string | null }>;
+};
+
+export type SalesSheetLine = {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
+  currency: string;
+};
+
+export type SalesSheetData = {
+  branding: TenantBranding;
+  template: PdfTemplate;
+  shipmentNumber: string;
+  clientName: string;
+  originPort: string;
+  destPort: string;
+  mode: string;
+  direction: string;
+  vessel: string | null;
+  etd: string | null;
+  eta: string | null;
+  incoterm: string | null;
+  currency: string;
+  lines: SalesSheetLine[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  notes: string | null;
+};
+
+export type ShippingInstructionsData = {
+  branding: TenantBranding;
+  template: PdfTemplate;
+  shipmentNumber: string;
+  shipperName: string;
+  shipperAddress: string | null;
+  consigneeName: string;
+  consigneeAddress: string | null;
+  notifyPartyName: string | null;
+  notifyPartyAddress: string | null;
+  originPort: string;
+  destPort: string;
+  vessel: string | null;
+  voyage: string | null;
+  etd: string | null;
+  blNumber: string | null;
+  bookingNumber: string | null;
+  freightTerms: "prepaid" | "collect" | null;
+  incoterm: string | null;
+  cargoDescription: string | null;
+  marksAndNumbers: string | null;
+  packages: number | null;
+  weightKg: number | null;
+  volumeCbm: number | null;
+  containers: BlContainer[];
+  specialInstructions: string | null;
+};

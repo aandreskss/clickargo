@@ -114,6 +114,19 @@ const NOTIF_SUBJECTS: Record<NotifKind, string> = {
   document_added:  "Nuevo documento disponible",
 };
 
+const EVENT_SUBJECTS: Record<string, string> = {
+  atd:    "Tu embarque salió",
+  ata:    "Tu embarque llegó",
+  manual: "Actualización de tu embarque",
+};
+
+const EVENT_BODIES: Record<string, (n: string) => string> = {
+  atd: (n) =>
+    `<p>Tu embarque <strong>${n}</strong> salió según lo planificado. Puedes seguir su avance en el portal.</p>`,
+  ata: (n) =>
+    `<p>Tu embarque <strong>${n}</strong> ha llegado a destino. Puedes ver los detalles en el portal.</p>`,
+};
+
 /** Envía un correo de notificación al cliente del portal (sin adjunto, sin sesión de usuario). */
 export async function sendNotificationEmail(params: {
   tenantId: string;
@@ -122,8 +135,9 @@ export async function sendNotificationEmail(params: {
   kind: NotifKind;
   portalUrl: string;
   relatedId: string;
+  eventKind?: string;
 }): Promise<{ ok: boolean }> {
-  const { tenantId, shipmentNumber, kind, portalUrl, relatedId } = params;
+  const { tenantId, shipmentNumber, kind, portalUrl, relatedId, eventKind } = params;
 
   const emailParse = z.string().email().safeParse(params.to);
   if (!emailParse.success) return { ok: false };
@@ -137,9 +151,15 @@ export async function sendNotificationEmail(params: {
   const fromName = process.env.RESEND_FROM_NAME ?? "Clickargo";
   const fromEmail = process.env.RESEND_FROM_EMAIL ?? "noreply@clickargo.app";
   const from = `${fromName} <${fromEmail}>`;
-  const subject = `${NOTIF_SUBJECTS[kind]} ${shipmentNumber}`;
 
-  const bodyHtml = `
+  // Usar asunto específico para ATD/ATA si está disponible en el payload
+  const specificSubject = eventKind ? EVENT_SUBJECTS[eventKind] : undefined;
+  const subject = `${specificSubject ?? NOTIF_SUBJECTS[kind]} — ${shipmentNumber}`;
+
+  const specificBody = eventKind ? EVENT_BODIES[eventKind]?.(shipmentNumber) : undefined;
+  const bodyHtml = specificBody
+    ? `${specificBody}<p><a href="${portalUrl}">Ver en el portal</a></p>`
+    : `
     <p>Hola,</p>
     <p>Hay una actualización en tu embarque <strong>${shipmentNumber}</strong>.</p>
     <p><a href="${portalUrl}">Ver embarque en el portal</a></p>

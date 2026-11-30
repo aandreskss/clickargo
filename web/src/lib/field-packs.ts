@@ -16,8 +16,8 @@ export type AccountPack = {
 const digits = (s: string) => s.replace(/\D/g, "");
 
 const DO: AccountPack = {
-  taxIdLabel: "RNC o cédula",
-  taxIdHint: "9 dígitos (RNC) u 11 dígitos (cédula). Puedes escribirlo con guiones.",
+  taxIdLabel: "Número de ID fiscal",
+  taxIdHint: "RNC: 9 u 11 dígitos. Otros tipos: escribe tal como aparece en el documento.",
   normalizeTaxId: (raw) => {
     const d = digits(raw);
     if (!raw.trim()) return "";
@@ -28,7 +28,6 @@ const DO: AccountPack = {
     { key: "address", label: "Dirección" },
     { key: "city", label: "Ciudad o municipio", placeholder: "Santo Domingo Este" },
     { key: "province", label: "Provincia", placeholder: "Santo Domingo" },
-    { key: "credit_days", label: "Días de crédito", placeholder: "0 = contado" },
   ],
 };
 
@@ -65,14 +64,13 @@ export const kindLabel = (k: string) => ACCOUNT_KINDS.find((x) => x.value === k)
 
 // ─── Cotizaciones ─────────────────────────────────────────────────────────────
 
-export const QUOTE_SERVICE_TYPES = [
-  { value: "mar_import",  label: "Marítimo — Importación" },
-  { value: "mar_export",  label: "Marítimo — Exportación" },
-  { value: "aire_import", label: "Aéreo — Importación"    },
-  { value: "aire_export", label: "Aéreo — Exportación"    },
-  { value: "aduana",      label: "Aduana"                 },
-  { value: "transporte",  label: "Transporte"             },
-] as const;
+import { SERVICE_TYPES, SERVICE_TYPE_LABELS } from "@/lib/domain/service-types";
+export { CURRENCIES } from "@/lib/domain/service-types";
+
+export const QUOTE_SERVICE_TYPES = SERVICE_TYPES.map((v) => ({
+  value: v,
+  label: SERVICE_TYPE_LABELS[v],
+}));
 
 export const serviceTypeLabel = (v: string) =>
   QUOTE_SERVICE_TYPES.find((x) => x.value === v)?.label ?? v;
@@ -108,6 +106,7 @@ export const STAGE_LABELS: Record<string, string> = {
   at_origin:        "En origen",
   in_transit:       "En tránsito",
   at_destination:   "En destino",
+  liberado:         "Liberado para entrega",
   out_for_delivery: "En reparto",
   delivered:        "Entregado",
   completed:        "Completado",
@@ -123,6 +122,7 @@ export const STAGE_BADGE_COLORS: Record<string, BadgeColor> = {
   at_origin:        "warning",
   in_transit:       "warning",
   at_destination:   "info",
+  liberado:         "success",
   out_for_delivery: "warning",
   delivered:        "success",
   completed:        "success",
@@ -163,12 +163,16 @@ export function serviceCounterKey(serviceType: string): string {
 }
 
 export const DOCUMENT_KIND_OPTIONS = [
-  { value: "bl",                  label: "Bill of Lading / AWB"  },
-  { value: "commercial_invoice",  label: "Factura comercial"     },
-  { value: "packing_list",        label: "Packing list"          },
-  { value: "customs_declaration", label: "Declaración aduanera"  },
-  { value: "arrival_notice",      label: "Aviso de llegada"      },
-  { value: "other",               label: "Otro"                  },
+  { value: "bl",                  label: "Bill of Lading / MBL"       },
+  { value: "hbl",                 label: "House Bill of Lading (HBL)" },
+  { value: "awb",                 label: "Air Waybill / MAWB"         },
+  { value: "hawb",                label: "House Air Waybill (HAWB)"   },
+  { value: "commercial_invoice",  label: "Factura comercial"          },
+  { value: "packing_list",        label: "Packing list"               },
+  { value: "customs_declaration", label: "Declaración aduanera"      },
+  { value: "cargo_insurance",     label: "Seguro de carga"           },
+  { value: "arrival_notice",      label: "Aviso de llegada"          },
+  { value: "other",               label: "Otro"                       },
 ] as const;
 
 export const QUOTE_STATUSES_WITH_CONVERTED = [

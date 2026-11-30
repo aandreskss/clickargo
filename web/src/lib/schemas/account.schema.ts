@@ -14,6 +14,7 @@ export const AccountSchema = z.object({
   tax_id:      z.string().max(20).optional().or(z.literal("")),
   email:       z.union([z.string().email("El correo no parece válido."), z.literal("")]).optional(),
   phone:       z.string().max(50).optional().or(z.literal("")),
+  address:     z.string().max(300).optional().or(z.literal("")),
   credit_days: z.coerce.number().int().refine((v) => [0, 15, 21, 30].includes(v), {
     message: "Días de crédito debe ser 0, 15, 21 o 30.",
   }).default(0),

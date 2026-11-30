@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendNotificationEmail } from "@/lib/mail/send";
+import { tenantExternalUrl } from "@/lib/tenant-url";
 import { env } from "@/lib/env";
 
 const BATCH_SIZE   = 50;
@@ -66,10 +67,14 @@ export async function GET(request: Request) {
       ]);
 
       const shipmentNumber = ship?.number ?? "—";
-      const rootDomain     = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000";
       const portalUrl      = tenant
-        ? `https://${tenant.slug}.${rootDomain}/portal/embarques/${item.shipment_id}`
-        : `https://${rootDomain}`;
+        ? tenantExternalUrl(tenant.slug, `/portal/embarques/${item.shipment_id}`)
+        : `https://${process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000"}`;
+
+      // Extraer el kind real del evento desde el payload (para ATD/ATA/etc.)
+      const eventKind = typeof item.payload === "object" && item.payload !== null
+        ? (item.payload as Record<string, unknown>).event_kind as string | undefined
+        : undefined;
 
       let allOk = true;
       for (const email of pref.emails) {
@@ -80,6 +85,7 @@ export async function GET(request: Request) {
           kind:     item.kind as "stage_changed" | "eta_changed" | "document_added",
           portalUrl,
           relatedId: item.shipment_id,
+          eventKind,
         });
         if (!result.ok) {
           allOk = false;

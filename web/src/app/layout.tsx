@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Logística SaaS",
+  title: { template: "%s · Clickargo", default: "Clickargo" },
   description: "Gestión de embarques para agentes de carga",
 };
 

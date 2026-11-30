@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Card, EmptyState, Notice, Table, Td, Tr } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Almacenaje" };
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { calcStay } from "@/lib/storage-math";

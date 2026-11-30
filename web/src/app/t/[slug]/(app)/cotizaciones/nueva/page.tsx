@@ -18,7 +18,7 @@ export default async function NuevaCotizacion({ params, searchParams }: {
 
   const { data: { user } } = await supabase.auth.getUser();
 
-  const [{ data: accounts }, { data: membership }] = await Promise.all([
+  const [{ data: accounts }, { data: membership }, { data: chargeTypes }] = await Promise.all([
     supabase.rpc("search_accounts", {
       _tenant: tenant.id,
       _q:      "",
@@ -29,6 +29,10 @@ export default async function NuevaCotizacion({ params, searchParams }: {
       ? supabase.from("memberships").select("can_see_costs")
           .eq("tenant_id", tenant.id).eq("user_id", user.id).maybeSingle()
       : Promise.resolve({ data: null }),
+    supabase.from("charge_types")
+      .select("code, name, itbis_aplica, default_unit")
+      .eq("active", true)
+      .order("name"),
   ]);
 
   const canSeeCosts = membership?.can_see_costs === true;
@@ -41,6 +45,7 @@ export default async function NuevaCotizacion({ params, searchParams }: {
         <QuoteForm
           action={createQuote}
           accounts={(accounts ?? []).map((a: { id: string; name: string }) => ({ id: a.id, name: a.name }))}
+          chargeTypes={chargeTypes ?? []}
           canSeeCosts={canSeeCosts}
         />
       </Card>

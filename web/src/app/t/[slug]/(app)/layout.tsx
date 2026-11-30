@@ -1,18 +1,33 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { Button, Card } from "@/components/ui";
+import { NavMenu } from "@/components/nav-menu";
 import { createClient } from "@/lib/supabase/server";
-
-const ROLES: Record<string, string> = {
-  owner: "Dueño", admin: "Administrador", manager: "Gerente", operator: "Operador",
-  finance: "Finanzas", sales: "Ventas", customs_broker: "Agente aduanal", viewer: "Solo lectura",
-  customer: "Cliente portal",
-};
 
 const MFA_ROLES = new Set(["owner", "admin"]);
 
-export default async function AppLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const supabase = await createClient();
+  const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
+  const name = t?.[0]?.name;
+  return {
+    title: { template: `%s · ${name ?? "Clickargo"}`, default: name ?? "Clickargo" },
+  };
+}
+
+export default async function AppLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ slug: string }>;
+}) {
   const { slug } = await params;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -75,32 +90,13 @@ export default async function AppLayout({ children, params }: { children: React.
 
   return (
     <div className="min-h-screen bg-[var(--color-surface-subtle)]">
-      <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-5">
-            <Link href={`/t/${slug}`} className="font-bold text-[var(--color-text)]">{tenant.name}</Link>
-            <nav className="flex gap-4 text-sm font-medium text-[var(--color-text-muted)]">
-              <Link href={`/t/${slug}`} className="hover:text-[var(--color-text)]">Inicio</Link>
-              <Link href={`/t/${slug}/clientes`} className="hover:text-[var(--color-text)]">Clientes</Link>
-              <Link href={`/t/${slug}/cotizaciones`} className="hover:text-[var(--color-text)]">Cotizaciones</Link>
-              <Link href={`/t/${slug}/embarques`} className="hover:text-[var(--color-text)]">Embarques</Link>
-              <Link href={`/t/${slug}/masters`} className="hover:text-[var(--color-text)]">Masters</Link>
-              <Link href={`/t/${slug}/almacenaje`} className="hover:text-[var(--color-text)]">Almacenaje</Link>
-              <Link href={`/t/${slug}/reportes`} className="hover:text-[var(--color-text)]">Reportes</Link>
-              {(m.role === "owner" || m.role === "admin") && (
-                <Link href={`/t/${slug}/ajustes/empresa`} className="hover:text-[var(--color-text)]">Ajustes</Link>
-              )}
-            </nav>
-          </div>
-          <div className="flex items-center gap-3 text-sm text-[var(--color-text-muted)]">
-            <span className="hidden sm:inline">{user.email} · {ROLES[m.role]}</span>
-            <form action={signOut}>
-              <input type="hidden" name="base" value={`/t/${slug}`} />
-              <Button variant="ghost">Salir</Button>
-            </form>
-          </div>
-        </div>
-      </header>
+      <NavMenu
+        slug={slug}
+        tenantName={tenant.name}
+        userEmail={user.email!}
+        role={m.role}
+        signOutAction={signOut}
+      />
       <main className="mx-auto max-w-5xl p-4 sm:p-6">{children}</main>
     </div>
   );

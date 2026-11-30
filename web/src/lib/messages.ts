@@ -124,6 +124,7 @@ export const MSG = {
   prefactura_ya_anulada:         "La prefactura ya fue anulada.",
   prefactura_ya_facturada:       "Una prefactura ya facturada no puede anularse.",
   prefactura_no_encontrada:      "Prefactura no encontrada.",
+  clientes_mezclados:            "Todos los cargos deben ser del mismo cliente para prefacturar.",
   error_erp:                     "No se pudo conectar con el sistema ERP. Intenta de nuevo.",
   erp_no_configurado:            "No hay credenciales ERP configuradas para esta empresa.",
   // documentos adjuntos
@@ -139,6 +140,7 @@ export const MSG = {
   correo_error:               "No se pudo enviar el correo. Intenta de nuevo.",
   // PDF
   pdf_error:                  "No se pudo generar el PDF.",
+  pdf_generado:               "Documento generado y guardado en la pestaña Documentos.",
   // plantillas de documentos
   plantilla_guardada:         "Plantilla de documento actualizada.",
   visibilidad_actualizada:    "Visibilidad del documento actualizada.",
@@ -151,12 +153,15 @@ export const MSG = {
   almacenaje_bloqueado:      "No se puede eliminar una estadía que ya tiene cargo creado.",
   fecha_salida_invalida:     "La fecha de salida no puede ser anterior a la fecha de entrada.",
   // portal del cliente
-  invitacion_invalida:    "El enlace no es válido o ya venció.",
-  portal_sin_acceso:      "No tienes acceso a este recurso.",
-  portal_acceso_revocado: "Acceso al portal revocado.",
-  enlace_generado:        "Enlace de seguimiento generado.",
-  enlace_revocado:        "Enlace de seguimiento revocado.",
-  prefs_guardadas:        "Preferencias de notificación guardadas.",
+  invitacion_invalida:      "El enlace no es válido o ya venció.",
+  portal_sin_acceso:        "No tienes acceso a este recurso.",
+  portal_acceso_revocado:   "Acceso al portal revocado.",
+  enlace_generado:          "Enlace de seguimiento generado.",
+  enlace_revocado:          "Enlace de seguimiento revocado.",
+  prefs_guardadas:          "Preferencias de notificación guardadas.",
+  notificacion_encolada:    "Notificación enviada. Se procesará en breve.",
+  prefs_cliente_guardadas:  "Preferencias actualizadas.",
+  notificacion_sin_prefs:   "El cliente no tiene notificaciones habilitadas.",
   // importación CSV
   import_lote_importado:         "Importación completada correctamente.",
   import_lote_revertido:         "Importación deshecha. Los registros fueron eliminados.",

@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { Button, Card, EmptyState, Field, Notice, Table, Tabs, Td, Tr } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Clientes" };
 import { ACCOUNT_KINDS, kindLabel } from "@/lib/field-packs";
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
@@ -51,7 +54,7 @@ export default async function Clientes({ params, searchParams }: {
 
       <form className="flex gap-2" action="/clientes">
         {tipo && <input type="hidden" name="tipo" value={tipo} />}
-        <Field name="q" label="" defaultValue={q} placeholder="Buscar por nombre, RNC, correo o teléfono…" required={false} />
+        <Field name="q" label="" aria-label="Buscar clientes" defaultValue={q} placeholder="Buscar por nombre, RNC, correo o teléfono…" required={false} />
         <Button>Buscar</Button>
       </form>
 

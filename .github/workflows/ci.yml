@@ -90,13 +90,24 @@ jobs:
         with: { node-version: '22', cache: 'npm', cache-dependency-path: web/package-lock.json }
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps mobile-chrome
       - run: npx playwright test
         env:
-          PLAYWRIGHT_TEST_BASE_URL: ${{ secrets.E2E_BASE_URL }}
-          E2E_TENANT_SLUG:          ${{ secrets.E2E_TENANT_SLUG }}
-          E2E_USER_EMAIL:           ${{ secrets.E2E_USER_EMAIL }}
-          E2E_USER_PASSWORD:        ${{ secrets.E2E_USER_PASSWORD }}
-          E2E_PORTAL_TOKEN:         ${{ secrets.E2E_PORTAL_TOKEN }}
+          PLAYWRIGHT_TEST_BASE_URL:   ${{ secrets.E2E_BASE_URL }}
+          E2E_TENANT_SLUG:            ${{ secrets.E2E_TENANT_SLUG }}
+          E2E_USER_EMAIL:             ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD:          ${{ secrets.E2E_USER_PASSWORD }}
+          E2E_PORTAL_TOKEN:           ${{ secrets.E2E_PORTAL_TOKEN }}
+          E2E_SUPERADMIN_EMAIL:       ${{ secrets.E2E_SUPERADMIN_EMAIL }}
+          E2E_SUPERADMIN_PASSWORD:    ${{ secrets.E2E_SUPERADMIN_PASSWORD }}
+          E2E_VIEWER_EMAIL:           ${{ secrets.E2E_VIEWER_EMAIL }}
+          E2E_VIEWER_PASSWORD:        ${{ secrets.E2E_VIEWER_PASSWORD }}
+          E2E_CUSTOMS_BROKER_EMAIL:   ${{ secrets.E2E_CUSTOMS_BROKER_EMAIL }}
+          E2E_CUSTOMS_BROKER_PASSWORD: ${{ secrets.E2E_CUSTOMS_BROKER_PASSWORD }}
+          E2E_COMPANY_B_SLUG:         ${{ secrets.E2E_COMPANY_B_SLUG }}
+          E2E_COMPANY_B_EMAIL:        ${{ secrets.E2E_COMPANY_B_EMAIL }}
+          E2E_COMPANY_B_PASSWORD:     ${{ secrets.E2E_COMPANY_B_PASSWORD }}
+          E2E_PORTAL_B_TOKEN:         ${{ secrets.E2E_PORTAL_B_TOKEN }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -119,3 +130,24 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node ../scripts/check-bundle-secrets.mjs
+
+  codeql:
+    name: CodeQL (SAST)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-and-quality
+      - uses: github/codeql-action/autobuild@v3
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"

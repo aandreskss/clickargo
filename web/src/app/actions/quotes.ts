@@ -144,18 +144,28 @@ export async function createQuote(formData: FormData) {
     redirect(errUrl(back, key));
   }
 
+  // Derivar taxable de BD (no confiar en el cliente)
+  const ctCodes = [...new Set(lines.map((l) => l.charge_type_code))];
+  const { data: ctRows } = await supabase
+    .from("charge_types")
+    .select("code, itbis_aplica")
+    .in("code", ctCodes);
+  const ctMap = Object.fromEntries((ctRows ?? []).map((r) => [r.code, r.itbis_aplica as boolean]));
+
   const { data: insertedLines, error: lErr } = await supabase
     .from("quote_lines")
     .insert(
       lines.map((l, i) => ({
-        tenant_id:  tenant.id,
-        quote_id:   quote.id,
-        service:    l.service,
-        qty:        l.qty,
-        unit_price: l.unit_price,
-        currency:   l.currency,
-        taxable:    l.taxable,
-        sort_order: i,
+        tenant_id:        tenant.id,
+        quote_id:         quote.id,
+        charge_type_code: l.charge_type_code,
+        item_description: l.item_description || null,
+        service:          l.item_description || l.charge_type_code,
+        qty:              l.qty,
+        unit_price:       l.unit_price,
+        currency:         l.currency,
+        taxable:          ctMap[l.charge_type_code] ?? false,
+        sort_order:       i,
       }))
     )
     .select("id, sort_order")
@@ -228,18 +238,28 @@ export async function updateQuote(formData: FormData) {
   // Eliminar líneas viejas (el CASCADE borra los costos automáticamente)
   await supabase.from("quote_lines").delete().eq("quote_id", id);
 
+  // Derivar taxable de BD (no confiar en el cliente)
+  const ctCodes2 = [...new Set(lines.map((l) => l.charge_type_code))];
+  const { data: ctRows2 } = await supabase
+    .from("charge_types")
+    .select("code, itbis_aplica")
+    .in("code", ctCodes2);
+  const ctMap2 = Object.fromEntries((ctRows2 ?? []).map((r) => [r.code, r.itbis_aplica as boolean]));
+
   const { data: newLines, error: lErr } = await supabase
     .from("quote_lines")
     .insert(
       lines.map((l, i) => ({
-        tenant_id:  tenant.id,
-        quote_id:   id,
-        service:    l.service,
-        qty:        l.qty,
-        unit_price: l.unit_price,
-        currency:   l.currency,
-        taxable:    l.taxable,
-        sort_order: i,
+        tenant_id:        tenant.id,
+        quote_id:         id,
+        charge_type_code: l.charge_type_code,
+        item_description: l.item_description || null,
+        service:          l.item_description || l.charge_type_code,
+        qty:              l.qty,
+        unit_price:       l.unit_price,
+        currency:         l.currency,
+        taxable:          ctMap2[l.charge_type_code] ?? false,
+        sort_order:       i,
       }))
     )
     .select("id, sort_order")
@@ -313,7 +333,7 @@ export async function duplicateQuote(formData: FormData) {
 
   const { data: originalLines } = await supabase
     .from("quote_lines")
-    .select("service, qty, unit_price, currency, taxable, sort_order")
+    .select("service, charge_type_code, item_description, qty, unit_price, currency, taxable, sort_order")
     .eq("quote_id", id)
     .order("sort_order");
 
@@ -346,14 +366,16 @@ export async function duplicateQuote(formData: FormData) {
   if (originalLines?.length) {
     await supabase.from("quote_lines").insert(
       originalLines.map((l) => ({
-        tenant_id:  tenant.id,
-        quote_id:   newQuote.id,
-        service:    l.service,
-        qty:        l.qty,
-        unit_price: l.unit_price,
-        currency:   l.currency,
-        taxable:    l.taxable,
-        sort_order: l.sort_order,
+        tenant_id:        tenant.id,
+        quote_id:         newQuote.id,
+        charge_type_code: l.charge_type_code ?? "otro",
+        item_description: l.item_description ?? null,
+        service:          l.service,
+        qty:              l.qty,
+        unit_price:       l.unit_price,
+        currency:         l.currency,
+        taxable:          l.taxable,
+        sort_order:       l.sort_order,
       }))
     );
   }

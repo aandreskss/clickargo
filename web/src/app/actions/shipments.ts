@@ -505,6 +505,66 @@ export async function updateShipment(formData: FormData) {
   redirect(okUrl(`/embarques/${id}`, "embarque_actualizado"));
 }
 
+// ── Trámites: agente, BL, aduana y fechas operativas ─────────────────────────
+export async function updateShipmentDates(formData: FormData) {
+  const id = str(formData, "id");
+  if (!UUID_RE.test(id)) redirect(errUrl("/embarques", "id_invalido"));
+  const back = `/embarques/${id}?tab=tramites`;
+
+  const tenant = await tenantFromHost();
+  if (!tenant) redirect("/");
+  if (tenant.status === "suspended") redirect(errUrl(back, "empresa_suspendida"));
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("shipments").select("stage_key").eq("id", id).maybeSingle();
+  if (!existing) redirect(errUrl("/embarques", "id_invalido"));
+  if (TERMINAL_STAGES.has(existing.stage_key as never)) {
+    redirect(errUrl(`/embarques/${id}`, "embarque_no_editable"));
+  }
+
+  const dateOrNull = (k: string): string | null => {
+    const v = str(formData, k);
+    return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  };
+  const uuidOrNull = (k: string): string | null => {
+    const v = str(formData, k);
+    return v && UUID_RE.test(v) ? v : null;
+  };
+  const textOrNull = (k: string): string | null => str(formData, k) || null;
+
+  const { error } = await supabase.from("shipments").update({
+    // Agente y BL
+    origin_agent_account_id: uuidOrNull("origin_agent_account_id"),
+    hbl_issued_by:            textOrNull("hbl_issued_by") as "us" | "origin_agent" | null,
+    freight_terms:            textOrNull("freight_terms") as "prepaid" | "collect" | null,
+    // Gestión aduanal
+    customs_managed:  formData.get("customs_managed") === "true",
+    customs_user_id:  uuidOrNull("customs_user_id"),
+    // Aduana importación
+    declaracion_num:       textOrNull("declaracion_num"),
+    liquidacion_num:       textOrNull("liquidacion_num"),
+    declaracion_date:      dateOrNull("declaracion_date"),
+    arrival_manifest_date: dateOrNull("arrival_manifest_date"),
+    verificacion_date:     dateOrNull("verificacion_date"),
+    caja_request_date:     dateOrNull("caja_request_date"),
+    igra_num:              textOrNull("igra_num"),
+    igra_date:             dateOrNull("igra_date"),
+    despacho_date:         dateOrNull("despacho_date"),
+    // Exportación
+    booking_date:           dateOrNull("booking_date"),
+    container_cutoff_date:  dateOrNull("container_cutoff_date"),
+    docs_cutoff_date:       dateOrNull("docs_cutoff_date"),
+    container_return_date:  dateOrNull("container_return_date"),
+    vgm_date:               dateOrNull("vgm_date"),
+  }).eq("id", id);
+
+  if (error) redirect(errUrl(back, "error_generico"));
+
+  revalidatePath(`/embarques/${id}`);
+  redirect(okUrl(`/embarques/${id}?tab=tramites`, "embarque_actualizado"));
+}
+
 // ── Convertir cotización en embarque ─────────────────────────────────────────
 export async function convertQuoteToShipment(formData: FormData) {
   const quote_id = str(formData, "quote_id");

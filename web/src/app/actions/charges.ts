@@ -42,6 +42,14 @@ export async function createCharge(formData: FormData) {
   const { data: d } = result;
   const supabase = await createClient();
 
+  // Derivar tax_rate de BD (no confiar en el valor enviado por el cliente)
+  const { data: ctCreate } = await supabase
+    .from("charge_types")
+    .select("itbis_aplica")
+    .eq("code", d.charge_type_id)
+    .maybeSingle();
+  const taxRateCreate = ctCreate?.itbis_aplica ? 0.18 : 0;
+
   const { error } = await supabase.from("shipment_charges").insert({
     tenant_id:          tenant.id,
     shipment_id:        d.shipment_id,
@@ -51,7 +59,7 @@ export async function createCharge(formData: FormData) {
     unit:               d.unit,
     unit_price:         d.unit_price,
     currency:           d.currency,
-    tax_rate:           d.tax_rate,
+    tax_rate:           taxRateCreate,
     bill_to_account_id: d.bill_to_account_id || null,
     sort_order:         d.sort_order,
   });
@@ -107,6 +115,14 @@ export async function updateCharge(formData: FormData) {
   if (!existing) redirect(errUrl(back, "id_invalido"));
   if (existing.pre_invoice_id) redirect(errUrl(back, "cargo_bloqueado_prefactura"));
 
+  // Derivar tax_rate de BD
+  const { data: ctUpdate } = await supabase
+    .from("charge_types")
+    .select("itbis_aplica")
+    .eq("code", d.charge_type_id)
+    .maybeSingle();
+  const taxRateUpdate = ctUpdate?.itbis_aplica ? 0.18 : 0;
+
   const { error } = await supabase
     .from("shipment_charges")
     .update({
@@ -116,7 +132,7 @@ export async function updateCharge(formData: FormData) {
       unit:               d.unit,
       unit_price:         d.unit_price,
       currency:           d.currency,
-      tax_rate:           d.tax_rate,
+      tax_rate:           taxRateUpdate,
       bill_to_account_id: d.bill_to_account_id || null,
       sort_order:         d.sort_order,
     })
@@ -195,25 +211,36 @@ export async function importFromQuote(formData: FormData) {
   // Obtener líneas de la cotización (sin costos — esos son internos)
   const { data: lines } = await supabase
     .from("quote_lines")
-    .select("service, qty, unit_price, currency, taxable, sort_order")
+    .select("service, charge_type_code, item_description, qty, unit_price, currency, taxable, sort_order")
     .eq("quote_id", ship.quote_id)
     .order("sort_order");
 
   if (!lines || lines.length === 0) redirect(errUrl(back, "lineas_obligatorias"));
 
-  const rows = lines.map((l) => ({
-    tenant_id:          tenant.id,
-    shipment_id:        shipmentId,
-    charge_type_id:     "otro",
-    description:        l.service,
-    quantity:           l.qty,
-    unit:               "unit" as const,
-    unit_price:         l.unit_price,
-    currency:           l.currency,
-    tax_rate:           l.taxable ? 0.18 : 0,
-    bill_to_account_id: ship.account_id,
-    sort_order:         l.sort_order,
-  }));
+  // Verificar itbis_aplica desde BD (no confiar en taxable del cliente)
+  const lineCodes = [...new Set(lines.map((l) => l.charge_type_code ?? "otro"))];
+  const { data: ctRows } = await supabase
+    .from("charge_types")
+    .select("code, itbis_aplica")
+    .in("code", lineCodes);
+  const ctMap = Object.fromEntries((ctRows ?? []).map((r) => [r.code, r.itbis_aplica as boolean]));
+
+  const rows = lines.map((l) => {
+    const code = l.charge_type_code ?? "otro";
+    return {
+      tenant_id:          tenant.id,
+      shipment_id:        shipmentId,
+      charge_type_id:     code,
+      description:        l.item_description || l.service,
+      quantity:           l.qty,
+      unit:               "unit" as const,
+      unit_price:         l.unit_price,
+      currency:           l.currency,
+      tax_rate:           ctMap[code] ? 0.18 : 0,
+      bill_to_account_id: ship.account_id,
+      sort_order:         l.sort_order,
+    };
+  });
 
   const { error } = await supabase.from("shipment_charges").insert(rows);
 

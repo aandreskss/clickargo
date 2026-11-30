@@ -36,7 +36,7 @@ export async function proxy(request: NextRequest) {
     "default-src 'self'",
     `script-src 'nonce-${nonce}' 'strict-dynamic'`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://api.qrserver.com",
+    `img-src 'self' data: blob: https://api.qrserver.com https://${supabaseHost}`,
     `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}`,
     "font-src 'self'",
     "frame-src 'none'",

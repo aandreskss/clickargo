@@ -6,17 +6,27 @@ import { z } from "zod";
 import { renderToBuffer } from "@react-pdf/renderer";
 import type { DocumentProps } from "@react-pdf/renderer";
 import React from "react";
-import { createClient }     from "@/lib/supabase/server";
-import { tenantFromHost }   from "@/lib/tenant";
-import { errUrl, okUrl }    from "@/lib/messages";
+import { createClient }       from "@/lib/supabase/server";
+import { createAdminClient }  from "@/lib/supabase/admin";
+import { tenantFromHost }     from "@/lib/tenant";
+import { errUrl, okUrl }      from "@/lib/messages";
 import { validateDocumentFile, validateDocumentBytes } from "@/lib/documents/validate";
 import { safeFileName, documentStoragePath }           from "@/lib/documents/sanitize";
-import { getTenantBranding, getDocumentTemplate }      from "@/lib/pdf/pdf-data";
+import { getTenantBranding, getDocumentTemplate, savePdfToStorage } from "@/lib/pdf/pdf-data";
 import { QuotePdf }         from "@/lib/pdf/quote-pdf";
 import { ArrivalNoticePdf } from "@/lib/pdf/arrival-notice-pdf";
 import { PreInvoicePdf }    from "@/lib/pdf/pre-invoice-pdf";
+import { BlPdf }            from "@/lib/pdf/bl-pdf";
+import { AwbPdf }           from "@/lib/pdf/awb-pdf";
+import { BookingRequestPdf }     from "@/lib/pdf/booking-request-pdf";
+import { BookingConfirmationPdf } from "@/lib/pdf/booking-confirmation-pdf";
+import { SalesSheetPdf }         from "@/lib/pdf/sales-sheet-pdf";
+import { ShippingInstructionsPdf } from "@/lib/pdf/shipping-instructions-pdf";
 import { sendWithPdfAttachment } from "@/lib/mail/send";
-import type { QuoteLineItem, QuoteTotals, ShipmentContainer, PreInvoiceLineItem } from "@/lib/pdf/types";
+import { calcGroupTotals }  from "@/lib/money";
+import type { QuoteLineItem, QuoteTotals, ShipmentContainer, PreInvoiceLineItem,
+              BlPdfData, AwbPdfData, BookingRequestData, BookingConfirmationData,
+              SalesSheetData, ShippingInstructionsData } from "@/lib/pdf/types";
 import { can }              from "@/lib/permissions";
 import type { Role }        from "@/lib/permissions";
 
@@ -465,4 +475,629 @@ export async function updateDocumentTemplate(formData: FormData) {
 
   revalidatePath(back);
   redirect(okUrl(back, "plantilla_guardada"));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Helpers para generar PDFs de embarque y guardarlos en Storage
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Consulta datos base de un embarque + cuentas + master + puertos + contenedores */
+async function fetchShipmentFull(supabase: Awaited<ReturnType<typeof createClient>>, shipmentId: string, tenantId: string) {
+  const [{ data: ship }, { data: containers }, { data: master }] = await Promise.all([
+    supabase.from("shipments").select(`
+      id, number, mode, direction, booking_number, bl_number,
+      cargo_description, packages, weight_kg, volume_cbm,
+      incoterm, vessel_or_flight, voyage, etd, eta, freight_terms,
+      customer_reference, notes,
+      account_id, shipper_account_id, consignee_account_id,
+      notify_party_account_id, carrier_account_id, master_id,
+      origin_port:ports!origin_port_id(code, name),
+      dest_port:ports!destination_port_id(code, name),
+      account:accounts!account_id(name, email, phone, address),
+      shipper:accounts!shipper_account_id(name, email, phone, address),
+      consignee:accounts!consignee_account_id(name, email, phone, address),
+      notify_party:accounts!notify_party_account_id(name, email, phone, address),
+      carrier:accounts!carrier_account_id(name)
+    `).eq("id", shipmentId).eq("tenant_id", tenantId).single(),
+    supabase.from("shipment_containers").select(
+      "container_type_id, container_number, seal_number, weight_kg"
+    ).eq("shipment_id", shipmentId).order("created_at"),
+    // master se obtiene por separado si es necesario
+    Promise.resolve({ data: null as null | { master_number: string; vessel_or_flight: string | null; voyage: string | null; etd: string | null; eta: string | null } }),
+  ]);
+
+  let masterData = null;
+  if (ship?.master_id) {
+    const { data: m } = await supabase.from("masters")
+      .select("master_number, vessel_or_flight, voyage, etd, eta")
+      .eq("id", ship.master_id).single();
+    masterData = m;
+  }
+
+  return { ship, containers: containers ?? [], master: masterData };
+}
+
+function pickPort(portObj: { code: string; name: string } | null | undefined, fallback: string | null | undefined): string {
+  return portObj?.name ?? portObj?.code ?? fallback ?? "—";
+}
+
+function pickAccount(acc: { name?: string; email?: string | null; phone?: string | null; address?: string | null } | null | undefined) {
+  return {
+    name:    acc?.name    ?? "—",
+    email:   acc?.email   ?? null,
+    phone:   acc?.phone   ?? null,
+    address: acc?.address ?? null,
+  };
+}
+
+/** Verifica autenticación + membresía con permiso de edición en shipments */
+async function authForPdf(shipmentId: string) {
+  const tenant  = await tenantFromHost();
+  if (!tenant) return null;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: membership } = await supabase.from("memberships").select("role")
+    .eq("tenant_id", tenant.id).eq("user_id", user.id).maybeSingle();
+  if (!membership || !can(membership.role as Role, "shipments", "edit")) return null;
+  return { supabase, tenant, user };
+}
+
+// ── Generar BL ────────────────────────────────────────────────────────────
+
+export async function generateBlPdf(formData: FormData) {
+  const shipmentId = str(formData, "shipment_id");
+  const back = `/embarques/${shipmentId}?tab=documentos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
+
+  const auth = await authForPdf(shipmentId);
+  if (!auth) redirect(errUrl(back, "sin_permiso_crear"));
+  const { supabase, tenant, user } = auth;
+
+  const { ship, containers, master } = await fetchShipmentFull(supabase, shipmentId, tenant.id);
+  if (!ship) redirect(errUrl(back, "id_invalido"));
+
+  const [branding, template] = await Promise.all([
+    getTenantBranding(supabase, tenant.id, tenant.logo_url ?? null),
+    getDocumentTemplate(supabase, tenant.id, "bl"),
+  ]);
+
+  const shipper   = pickAccount((ship as unknown as Record<string, unknown>).shipper as Parameters<typeof pickAccount>[0] ?? (ship as unknown as Record<string, unknown>).account as Parameters<typeof pickAccount>[0]);
+  const consignee = pickAccount((ship as unknown as Record<string, unknown>).consignee as Parameters<typeof pickAccount>[0]);
+  const notify    = pickAccount((ship as unknown as Record<string, unknown>).notify_party as Parameters<typeof pickAccount>[0]);
+
+  const data: BlPdfData = {
+    branding, template, isHbl: false,
+    blNumber:     ship.bl_number ?? ship.number,
+    bookingNumber: ship.booking_number ?? null,
+    shipperName:    shipper.name,
+    shipperAddress: shipper.address,
+    shipperEmail:   shipper.email,
+    consigneeName:    consignee.name,
+    consigneeAddress: consignee.address,
+    consigneeEmail:   consignee.email,
+    notifyPartyName:    notify?.name !== "—" ? notify.name : null,
+    notifyPartyAddress: notify?.address ?? null,
+    originPort: pickPort((ship as unknown as Record<string, unknown>).origin_port as Parameters<typeof pickPort>[0], null),
+    destPort:   pickPort((ship as unknown as Record<string, unknown>).dest_port as Parameters<typeof pickPort>[0], null),
+    vessel: master?.vessel_or_flight ?? ship.vessel_or_flight ?? null,
+    voyage: master?.voyage ?? ship.voyage ?? null,
+    etd: master?.etd ?? ship.etd ?? null,
+    eta: master?.eta ?? ship.eta ?? null,
+    freightTerms: (ship.freight_terms as "prepaid" | "collect" | null) ?? null,
+    incoterm: ship.incoterm ?? null,
+    cargoDescription: ship.cargo_description ?? null,
+    packages:  ship.packages  ? Number(ship.packages)  : null,
+    weightKg:  ship.weight_kg ? Number(ship.weight_kg) : null,
+    volumeCbm: ship.volume_cbm ? Number(ship.volume_cbm) : null,
+    containers: containers.map((c) => ({
+      type:     c.container_type_id ?? "—",
+      number:   c.container_number  ?? null,
+      seal:     c.seal_number       ?? null,
+      weightKg: c.weight_kg != null ? Number(c.weight_kg) : null,
+    })),
+  };
+
+  let buffer: Buffer;
+  try {
+    buffer = await renderToBuffer(React.createElement(BlPdf, { data }) as unknown as React.ReactElement<DocumentProps>);
+  } catch { redirect(errUrl(back, "pdf_error")); }
+
+  try {
+    const adminSupabase = createAdminClient();
+    await savePdfToStorage({
+      adminSupabase, userSupabase: supabase,
+      tenantId: tenant.id, uploaderId: user.id,
+      shipmentId, kind: "bl",
+      title: `BL-${data.blNumber}`,
+      buffer: new Uint8Array(buffer!),
+    });
+  } catch { redirect(errUrl(back, "error_generico")); }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "pdf_generado"));
+}
+
+// ── Generar HBL ───────────────────────────────────────────────────────────
+
+export async function generateHblPdf(formData: FormData) {
+  const shipmentId = str(formData, "shipment_id");
+  const back = `/embarques/${shipmentId}?tab=documentos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
+
+  const auth = await authForPdf(shipmentId);
+  if (!auth) redirect(errUrl(back, "sin_permiso_crear"));
+  const { supabase, tenant, user } = auth;
+
+  const { ship, containers, master } = await fetchShipmentFull(supabase, shipmentId, tenant.id);
+  if (!ship) redirect(errUrl(back, "id_invalido"));
+
+  const [branding, template] = await Promise.all([
+    getTenantBranding(supabase, tenant.id, tenant.logo_url ?? null),
+    getDocumentTemplate(supabase, tenant.id, "hbl"),
+  ]);
+
+  const shipper   = pickAccount((ship as unknown as Record<string, unknown>).shipper as Parameters<typeof pickAccount>[0] ?? (ship as unknown as Record<string, unknown>).account as Parameters<typeof pickAccount>[0]);
+  const consignee = pickAccount((ship as unknown as Record<string, unknown>).consignee as Parameters<typeof pickAccount>[0]);
+  const notify    = pickAccount((ship as unknown as Record<string, unknown>).notify_party as Parameters<typeof pickAccount>[0]);
+
+  const data: BlPdfData = {
+    branding, template, isHbl: true,
+    blNumber:     ship.bl_number ?? ship.number,
+    bookingNumber: ship.booking_number ?? null,
+    shipperName:    shipper.name,
+    shipperAddress: shipper.address,
+    shipperEmail:   shipper.email,
+    consigneeName:    consignee.name,
+    consigneeAddress: consignee.address,
+    consigneeEmail:   consignee.email,
+    notifyPartyName:    notify?.name !== "—" ? notify.name : null,
+    notifyPartyAddress: notify?.address ?? null,
+    originPort: pickPort((ship as unknown as Record<string, unknown>).origin_port as Parameters<typeof pickPort>[0], null),
+    destPort:   pickPort((ship as unknown as Record<string, unknown>).dest_port as Parameters<typeof pickPort>[0], null),
+    vessel: master?.vessel_or_flight ?? ship.vessel_or_flight ?? null,
+    voyage: master?.voyage ?? ship.voyage ?? null,
+    etd: master?.etd ?? ship.etd ?? null,
+    eta: master?.eta ?? ship.eta ?? null,
+    freightTerms: (ship.freight_terms as "prepaid" | "collect" | null) ?? null,
+    incoterm: ship.incoterm ?? null,
+    cargoDescription: ship.cargo_description ?? null,
+    packages:  ship.packages  ? Number(ship.packages)  : null,
+    weightKg:  ship.weight_kg ? Number(ship.weight_kg) : null,
+    volumeCbm: ship.volume_cbm ? Number(ship.volume_cbm) : null,
+    containers: containers.map((c) => ({
+      type:     c.container_type_id ?? "—",
+      number:   c.container_number  ?? null,
+      seal:     c.seal_number       ?? null,
+      weightKg: c.weight_kg != null ? Number(c.weight_kg) : null,
+    })),
+  };
+
+  let buffer: Buffer;
+  try {
+    buffer = await renderToBuffer(React.createElement(BlPdf, { data }) as unknown as React.ReactElement<DocumentProps>);
+  } catch { redirect(errUrl(back, "pdf_error")); }
+
+  try {
+    const adminSupabase = createAdminClient();
+    await savePdfToStorage({
+      adminSupabase, userSupabase: supabase,
+      tenantId: tenant.id, uploaderId: user.id,
+      shipmentId, kind: "hbl",
+      title: `HBL-${data.blNumber}`,
+      buffer: new Uint8Array(buffer!),
+    });
+  } catch { redirect(errUrl(back, "error_generico")); }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "pdf_generado"));
+}
+
+// ── Generar AWB ───────────────────────────────────────────────────────────
+
+export async function generateAwbPdf(formData: FormData) {
+  const shipmentId = str(formData, "shipment_id");
+  const back = `/embarques/${shipmentId}?tab=documentos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
+
+  const auth = await authForPdf(shipmentId);
+  if (!auth) redirect(errUrl(back, "sin_permiso_crear"));
+  const { supabase, tenant, user } = auth;
+
+  const { ship, master } = await fetchShipmentFull(supabase, shipmentId, tenant.id);
+  if (!ship) redirect(errUrl(back, "id_invalido"));
+
+  const [branding, template] = await Promise.all([
+    getTenantBranding(supabase, tenant.id, tenant.logo_url ?? null),
+    getDocumentTemplate(supabase, tenant.id, "awb"),
+  ]);
+
+  const shipper   = pickAccount((ship as unknown as Record<string, unknown>).shipper as Parameters<typeof pickAccount>[0] ?? (ship as unknown as Record<string, unknown>).account as Parameters<typeof pickAccount>[0]);
+  const consignee = pickAccount((ship as unknown as Record<string, unknown>).consignee as Parameters<typeof pickAccount>[0]);
+  const notify    = pickAccount((ship as unknown as Record<string, unknown>).notify_party as Parameters<typeof pickAccount>[0]);
+  const carrier   = (ship as unknown as Record<string, unknown>).carrier as { name?: string } | null;
+
+  const awbNum = master?.master_number ?? ship.bl_number ?? ship.number;
+
+  const data: AwbPdfData = {
+    branding, template, isHawb: false,
+    awbNumber: awbNum,
+    shipperName:    shipper.name,
+    shipperAddress: shipper.address,
+    consigneeName:    consignee.name,
+    consigneeAddress: consignee.address,
+    notifyPartyName: notify?.name !== "—" ? notify.name : null,
+    originPort: pickPort((ship as unknown as Record<string, unknown>).origin_port as Parameters<typeof pickPort>[0], null),
+    destPort:   pickPort((ship as unknown as Record<string, unknown>).dest_port as Parameters<typeof pickPort>[0], null),
+    airline:      carrier?.name ?? null,
+    flightNumber: master?.vessel_or_flight ?? ship.vessel_or_flight ?? null,
+    etd: master?.etd ?? ship.etd ?? null,
+    eta: master?.eta ?? ship.eta ?? null,
+    freightTerms: (ship.freight_terms as "prepaid" | "collect" | null) ?? null,
+    cargoDescription: ship.cargo_description ?? null,
+    packages:  ship.packages  ? Number(ship.packages)  : null,
+    weightKg:  ship.weight_kg ? Number(ship.weight_kg) : null,
+    volumeCbm: ship.volume_cbm ? Number(ship.volume_cbm) : null,
+  };
+
+  let buffer: Buffer;
+  try {
+    buffer = await renderToBuffer(React.createElement(AwbPdf, { data }) as unknown as React.ReactElement<DocumentProps>);
+  } catch { redirect(errUrl(back, "pdf_error")); }
+
+  try {
+    const adminSupabase = createAdminClient();
+    await savePdfToStorage({
+      adminSupabase, userSupabase: supabase,
+      tenantId: tenant.id, uploaderId: user.id,
+      shipmentId, kind: "awb",
+      title: `AWB-${awbNum}`,
+      buffer: new Uint8Array(buffer!),
+    });
+  } catch { redirect(errUrl(back, "error_generico")); }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "pdf_generado"));
+}
+
+// ── Generar HAWB ──────────────────────────────────────────────────────────
+
+export async function generateHawbPdf(formData: FormData) {
+  const shipmentId = str(formData, "shipment_id");
+  const back = `/embarques/${shipmentId}?tab=documentos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
+
+  const auth = await authForPdf(shipmentId);
+  if (!auth) redirect(errUrl(back, "sin_permiso_crear"));
+  const { supabase, tenant, user } = auth;
+
+  const { ship } = await fetchShipmentFull(supabase, shipmentId, tenant.id);
+  if (!ship) redirect(errUrl(back, "id_invalido"));
+
+  const [branding, template] = await Promise.all([
+    getTenantBranding(supabase, tenant.id, tenant.logo_url ?? null),
+    getDocumentTemplate(supabase, tenant.id, "hawb"),
+  ]);
+
+  const shipper   = pickAccount((ship as unknown as Record<string, unknown>).shipper as Parameters<typeof pickAccount>[0] ?? (ship as unknown as Record<string, unknown>).account as Parameters<typeof pickAccount>[0]);
+  const consignee = pickAccount((ship as unknown as Record<string, unknown>).consignee as Parameters<typeof pickAccount>[0]);
+  const notify    = pickAccount((ship as unknown as Record<string, unknown>).notify_party as Parameters<typeof pickAccount>[0]);
+
+  const data: AwbPdfData = {
+    branding, template, isHawb: true,
+    awbNumber: ship.bl_number ?? ship.number,
+    shipperName:    shipper.name,
+    shipperAddress: shipper.address,
+    consigneeName:    consignee.name,
+    consigneeAddress: consignee.address,
+    notifyPartyName: notify?.name !== "—" ? notify.name : null,
+    originPort: pickPort((ship as unknown as Record<string, unknown>).origin_port as Parameters<typeof pickPort>[0], null),
+    destPort:   pickPort((ship as unknown as Record<string, unknown>).dest_port as Parameters<typeof pickPort>[0], null),
+    airline: null, flightNumber: ship.vessel_or_flight ?? null,
+    etd: ship.etd ?? null, eta: ship.eta ?? null,
+    freightTerms: (ship.freight_terms as "prepaid" | "collect" | null) ?? null,
+    cargoDescription: ship.cargo_description ?? null,
+    packages:  ship.packages  ? Number(ship.packages)  : null,
+    weightKg:  ship.weight_kg ? Number(ship.weight_kg) : null,
+    volumeCbm: ship.volume_cbm ? Number(ship.volume_cbm) : null,
+  };
+
+  let buffer: Buffer;
+  try {
+    buffer = await renderToBuffer(React.createElement(AwbPdf, { data }) as unknown as React.ReactElement<DocumentProps>);
+  } catch { redirect(errUrl(back, "pdf_error")); }
+
+  try {
+    const adminSupabase = createAdminClient();
+    await savePdfToStorage({
+      adminSupabase, userSupabase: supabase,
+      tenantId: tenant.id, uploaderId: user.id,
+      shipmentId, kind: "hawb",
+      title: `HAWB-${data.awbNumber}`,
+      buffer: new Uint8Array(buffer!),
+    });
+  } catch { redirect(errUrl(back, "error_generico")); }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "pdf_generado"));
+}
+
+// ── Generar Solicitud de Booking ──────────────────────────────────────────
+
+export async function generateBookingRequestPdf(formData: FormData) {
+  const shipmentId = str(formData, "shipment_id");
+  const back = `/embarques/${shipmentId}?tab=documentos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
+
+  const auth = await authForPdf(shipmentId);
+  if (!auth) redirect(errUrl(back, "sin_permiso_crear"));
+  const { supabase, tenant, user } = auth;
+
+  const { ship, containers } = await fetchShipmentFull(supabase, shipmentId, tenant.id);
+  if (!ship) redirect(errUrl(back, "id_invalido"));
+
+  const [branding, template] = await Promise.all([
+    getTenantBranding(supabase, tenant.id, tenant.logo_url ?? null),
+    getDocumentTemplate(supabase, tenant.id, "booking_request"),
+  ]);
+
+  const carrier = (ship as unknown as Record<string, unknown>).carrier as { name?: string } | null;
+
+  // Agrupar contenedores por tipo y contar
+  const containerGroups: Record<string, number> = {};
+  for (const c of containers) {
+    const type = c.container_type_id ?? "Desconocido";
+    containerGroups[type] = (containerGroups[type] ?? 0) + 1;
+  }
+
+  const data: BookingRequestData = {
+    branding, template,
+    shipmentNumber: ship.number,
+    bookingNumber:  ship.booking_number ?? null,
+    carrierName:    carrier?.name ?? null,
+    originPort: pickPort((ship as unknown as Record<string, unknown>).origin_port as Parameters<typeof pickPort>[0], null),
+    destPort:   pickPort((ship as unknown as Record<string, unknown>).dest_port as Parameters<typeof pickPort>[0], null),
+    etd: ship.etd ?? null,
+    mode: ship.mode,
+    cargoDescription: ship.cargo_description ?? null,
+    packages:  ship.packages  ? Number(ship.packages)  : null,
+    weightKg:  ship.weight_kg ? Number(ship.weight_kg) : null,
+    volumeCbm: ship.volume_cbm ? Number(ship.volume_cbm) : null,
+    containers: Object.entries(containerGroups).map(([type, quantity]) => ({ type, quantity })),
+    specialInstructions: ship.notes ?? null,
+  };
+
+  let buffer: Buffer;
+  try {
+    buffer = await renderToBuffer(React.createElement(BookingRequestPdf, { data }) as unknown as React.ReactElement<DocumentProps>);
+  } catch { redirect(errUrl(back, "pdf_error")); }
+
+  try {
+    const adminSupabase = createAdminClient();
+    await savePdfToStorage({
+      adminSupabase, userSupabase: supabase,
+      tenantId: tenant.id, uploaderId: user.id,
+      shipmentId, kind: "booking_request",
+      title: `Booking Request-${ship.number}`,
+      buffer: new Uint8Array(buffer!),
+    });
+  } catch { redirect(errUrl(back, "error_generico")); }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "pdf_generado"));
+}
+
+// ── Generar Confirmación de Booking ──────────────────────────────────────
+
+export async function generateBookingConfirmationPdf(formData: FormData) {
+  const shipmentId = str(formData, "shipment_id");
+  const back = `/embarques/${shipmentId}?tab=documentos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
+
+  const auth = await authForPdf(shipmentId);
+  if (!auth) redirect(errUrl(back, "sin_permiso_crear"));
+  const { supabase, tenant, user } = auth;
+
+  const { ship, containers, master } = await fetchShipmentFull(supabase, shipmentId, tenant.id);
+  if (!ship) redirect(errUrl(back, "id_invalido"));
+
+  const [branding, template] = await Promise.all([
+    getTenantBranding(supabase, tenant.id, tenant.logo_url ?? null),
+    getDocumentTemplate(supabase, tenant.id, "booking_confirmation"),
+  ]);
+
+  const client = pickAccount((ship as unknown as Record<string, unknown>).account as Parameters<typeof pickAccount>[0]);
+
+  const data: BookingConfirmationData = {
+    branding, template,
+    shipmentNumber: ship.number,
+    bookingNumber:  ship.booking_number ?? null,
+    vessel: master?.vessel_or_flight ?? ship.vessel_or_flight ?? null,
+    voyage: master?.voyage ?? ship.voyage ?? null,
+    originPort: pickPort((ship as unknown as Record<string, unknown>).origin_port as Parameters<typeof pickPort>[0], null),
+    destPort:   pickPort((ship as unknown as Record<string, unknown>).dest_port as Parameters<typeof pickPort>[0], null),
+    etd: master?.etd ?? ship.etd ?? null,
+    eta: master?.eta ?? ship.eta ?? null,
+    clientName:  client.name,
+    clientEmail: client.email,
+    cargoDescription: ship.cargo_description ?? null,
+    packages:  ship.packages  ? Number(ship.packages)  : null,
+    weightKg:  ship.weight_kg ? Number(ship.weight_kg) : null,
+    containers: containers.map((c) => ({
+      type:   c.container_type_id ?? "—",
+      number: c.container_number  ?? null,
+    })),
+  };
+
+  let buffer: Buffer;
+  try {
+    buffer = await renderToBuffer(React.createElement(BookingConfirmationPdf, { data }) as unknown as React.ReactElement<DocumentProps>);
+  } catch { redirect(errUrl(back, "pdf_error")); }
+
+  try {
+    const adminSupabase = createAdminClient();
+    await savePdfToStorage({
+      adminSupabase, userSupabase: supabase,
+      tenantId: tenant.id, uploaderId: user.id,
+      shipmentId, kind: "booking_confirmation",
+      title: `Booking Confirmation-${ship.number}`,
+      buffer: new Uint8Array(buffer!),
+    });
+  } catch { redirect(errUrl(back, "error_generico")); }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "pdf_generado"));
+}
+
+// ── Generar Sales Sheet ───────────────────────────────────────────────────
+
+export async function generateSalesSheetPdf(formData: FormData) {
+  const shipmentId = str(formData, "shipment_id");
+  const back = `/embarques/${shipmentId}?tab=documentos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
+
+  const auth = await authForPdf(shipmentId);
+  if (!auth) redirect(errUrl(back, "sin_permiso_crear"));
+  const { supabase, tenant, user } = auth;
+
+  const [{ ship }, { data: rawCharges }] = await Promise.all([
+    fetchShipmentFull(supabase, shipmentId, tenant.id),
+    supabase.from("shipment_charges")
+      .select("description, quantity, unit_price, tax_rate, currency, sort_order")
+      .eq("shipment_id", shipmentId).eq("tenant_id", tenant.id)
+      .order("sort_order"),
+  ]);
+  if (!ship) redirect(errUrl(back, "id_invalido"));
+
+  const [branding, template] = await Promise.all([
+    getTenantBranding(supabase, tenant.id, tenant.logo_url ?? null),
+    getDocumentTemplate(supabase, tenant.id, "sales_sheet"),
+  ]);
+
+  const client = pickAccount((ship as unknown as Record<string, unknown>).account as Parameters<typeof pickAccount>[0]);
+  const lines = (rawCharges ?? []).map((c) => ({
+    description: c.description,
+    quantity:    Number(c.quantity),
+    unitPrice:   Number(c.unit_price),
+    taxRate:     Number(c.tax_rate),
+    currency:    c.currency,
+  }));
+
+  const currency = lines[0]?.currency ?? "USD";
+  const totals = calcGroupTotals(lines.map((l) => ({
+    quantity: l.quantity, unit_price: l.unitPrice, tax_rate: l.taxRate,
+  })));
+
+  const data: SalesSheetData = {
+    branding, template,
+    shipmentNumber: ship.number,
+    clientName: client.name,
+    originPort: pickPort((ship as unknown as Record<string, unknown>).origin_port as Parameters<typeof pickPort>[0], null),
+    destPort:   pickPort((ship as unknown as Record<string, unknown>).dest_port as Parameters<typeof pickPort>[0], null),
+    mode: ship.mode, direction: ship.direction,
+    vessel: ship.vessel_or_flight ?? null,
+    etd: ship.etd ?? null,
+    eta: ship.eta ?? null,
+    incoterm: ship.incoterm ?? null,
+    currency,
+    lines,
+    subtotal: totals.subtotal,
+    tax:      totals.tax,
+    total:    totals.total,
+    notes: ship.notes ?? null,
+  };
+
+  let buffer: Buffer;
+  try {
+    buffer = await renderToBuffer(React.createElement(SalesSheetPdf, { data }) as unknown as React.ReactElement<DocumentProps>);
+  } catch { redirect(errUrl(back, "pdf_error")); }
+
+  try {
+    const adminSupabase = createAdminClient();
+    await savePdfToStorage({
+      adminSupabase, userSupabase: supabase,
+      tenantId: tenant.id, uploaderId: user.id,
+      shipmentId, kind: "sales_sheet",
+      title: `Sales Sheet-${ship.number}`,
+      buffer: new Uint8Array(buffer!),
+    });
+  } catch { redirect(errUrl(back, "error_generico")); }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "pdf_generado"));
+}
+
+// ── Generar Instrucciones de Embarque ─────────────────────────────────────
+
+export async function generateShippingInstructionsPdf(formData: FormData) {
+  const shipmentId = str(formData, "shipment_id");
+  const back = `/embarques/${shipmentId}?tab=documentos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
+
+  const auth = await authForPdf(shipmentId);
+  if (!auth) redirect(errUrl(back, "sin_permiso_crear"));
+  const { supabase, tenant, user } = auth;
+
+  const { ship, containers, master } = await fetchShipmentFull(supabase, shipmentId, tenant.id);
+  if (!ship) redirect(errUrl(back, "id_invalido"));
+
+  const [branding, template] = await Promise.all([
+    getTenantBranding(supabase, tenant.id, tenant.logo_url ?? null),
+    getDocumentTemplate(supabase, tenant.id, "shipping_instructions"),
+  ]);
+
+  const shipper   = pickAccount((ship as unknown as Record<string, unknown>).shipper as Parameters<typeof pickAccount>[0] ?? (ship as unknown as Record<string, unknown>).account as Parameters<typeof pickAccount>[0]);
+  const consignee = pickAccount((ship as unknown as Record<string, unknown>).consignee as Parameters<typeof pickAccount>[0]);
+  const notify    = pickAccount((ship as unknown as Record<string, unknown>).notify_party as Parameters<typeof pickAccount>[0]);
+
+  const data: ShippingInstructionsData = {
+    branding, template,
+    shipmentNumber: ship.number,
+    shipperName:    shipper.name,
+    shipperAddress: shipper.address,
+    consigneeName:    consignee.name,
+    consigneeAddress: consignee.address,
+    notifyPartyName:    notify?.name !== "—" ? notify.name : null,
+    notifyPartyAddress: notify?.address ?? null,
+    originPort: pickPort((ship as unknown as Record<string, unknown>).origin_port as Parameters<typeof pickPort>[0], null),
+    destPort:   pickPort((ship as unknown as Record<string, unknown>).dest_port as Parameters<typeof pickPort>[0], null),
+    vessel: master?.vessel_or_flight ?? ship.vessel_or_flight ?? null,
+    voyage: master?.voyage ?? ship.voyage ?? null,
+    etd: master?.etd ?? ship.etd ?? null,
+    blNumber:      ship.bl_number      ?? null,
+    bookingNumber: ship.booking_number ?? null,
+    freightTerms: (ship.freight_terms as "prepaid" | "collect" | null) ?? null,
+    incoterm: ship.incoterm ?? null,
+    cargoDescription: ship.cargo_description ?? null,
+    marksAndNumbers:  ship.customer_reference ?? null,
+    packages:  ship.packages  ? Number(ship.packages)  : null,
+    weightKg:  ship.weight_kg ? Number(ship.weight_kg) : null,
+    volumeCbm: ship.volume_cbm ? Number(ship.volume_cbm) : null,
+    containers: containers.map((c) => ({
+      type:     c.container_type_id ?? "—",
+      number:   c.container_number  ?? null,
+      seal:     c.seal_number       ?? null,
+      weightKg: c.weight_kg ? Number(c.weight_kg) : null,
+    })),
+    specialInstructions: ship.notes ?? null,
+  };
+
+  let buffer: Buffer;
+  try {
+    buffer = await renderToBuffer(React.createElement(ShippingInstructionsPdf, { data }) as unknown as React.ReactElement<DocumentProps>);
+  } catch { redirect(errUrl(back, "pdf_error")); }
+
+  try {
+    const adminSupabase = createAdminClient();
+    await savePdfToStorage({
+      adminSupabase, userSupabase: supabase,
+      tenantId: tenant.id, uploaderId: user.id,
+      shipmentId, kind: "shipping_instructions",
+      title: `Instrucciones de Embarque-${ship.number}`,
+      buffer: new Uint8Array(buffer!),
+    });
+  } catch { redirect(errUrl(back, "error_generico")); }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "pdf_generado"));
 }

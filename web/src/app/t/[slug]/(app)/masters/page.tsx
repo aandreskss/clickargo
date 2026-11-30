@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Button, Card, EmptyState, Table, Td, Tr } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Masters" };
 import { STAGE_LABELS, STAGE_BADGE_COLORS, SHIPMENT_MODES, type BadgeColor } from "@/lib/field-packs";
 import { createClient } from "@/lib/supabase/server";
 

@@ -25,17 +25,22 @@ export default async function EditarCotizacion({ params, searchParams }: {
     { data: quote },
     { data: lines },
     { data: membership },
+    { data: chargeTypes },
   ] = await Promise.all([
     supabase.from("quotes")
       .select("id, number, status, service_type, origin, destination, currency, notes, valid_until, account_id")
       .eq("id", id).maybeSingle(),
     supabase.from("quote_lines")
-      .select("id, service, qty, unit_price, currency, taxable, sort_order")
+      .select("id, service, charge_type_code, item_description, qty, unit_price, currency, taxable, sort_order")
       .eq("quote_id", id).order("sort_order"),
     user
       ? supabase.from("memberships").select("can_see_costs")
           .eq("tenant_id", tenant.id).eq("user_id", user.id).maybeSingle()
       : Promise.resolve({ data: null }),
+    supabase.from("charge_types")
+      .select("code, name, itbis_aplica, default_unit")
+      .eq("active", true)
+      .order("name"),
   ]);
 
   if (!quote) notFound();
@@ -57,16 +62,16 @@ export default async function EditarCotizacion({ params, searchParams }: {
       : Promise.resolve({ data: null }),
   ]);
 
-  // Reconstruct default lines for the form
   const defaultLines = (lines ?? []).map((l, i) => {
     const lineCost = costs?.find((c) => c.quote_line_id === l.id);
     return {
-      key:        `existing-${i}`,
-      service:    l.service,
-      qty:        String(l.qty),
-      unit_price: String(l.unit_price),
-      taxable:    l.taxable,
-      cost:       lineCost ? String(lineCost.cost) : "",
+      key:              `existing-${i}`,
+      charge_type_code: l.charge_type_code ?? "otro",
+      item_description: l.item_description ?? l.service ?? "",
+      qty:              String(l.qty),
+      unit_price:       String(l.unit_price),
+      taxable:          l.taxable,
+      cost:             lineCost ? String(lineCost.cost) : "",
     };
   });
 
@@ -80,6 +85,7 @@ export default async function EditarCotizacion({ params, searchParams }: {
         <QuoteForm
           action={updateQuote}
           accounts={(accounts ?? []).map((a: { id: string; name: string }) => ({ id: a.id, name: a.name }))}
+          chargeTypes={chargeTypes ?? []}
           canSeeCosts={canSeeCosts}
           defaultAccountId={quote.account_id}
           defaultServiceType={quote.service_type}

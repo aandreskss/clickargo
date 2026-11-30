@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button, Card, EmptyState, Field, Notice, Table, Tabs, Td, Tr, Badge } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Cotizaciones" };
 import { QUOTE_STATUSES, serviceTypeLabel, statusConfig } from "@/lib/field-packs";
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
@@ -51,7 +54,7 @@ export default async function Cotizaciones({ params, searchParams }: {
 
       <form className="flex gap-2" action="/cotizaciones">
         {status && <input type="hidden" name="status" value={status} />}
-        <Field name="q" label="" defaultValue={q} placeholder="Buscar por número o cliente…" required={false} />
+        <Field name="q" label="" aria-label="Buscar cotizaciones" defaultValue={q} placeholder="Buscar por número o cliente…" required={false} />
         <Button>Buscar</Button>
       </form>
 

@@ -3,39 +3,47 @@
 import { useState, useCallback } from "react";
 import { Button } from "@/components/ui";
 import { QUOTE_SERVICE_TYPES } from "@/lib/field-packs";
+import { CURRENCIES } from "@/lib/domain/service-types";
 import { calcTotals, calcMargin, fmtMoney } from "@/lib/quote-math";
+
+export type ChargeTypeCatalogItem = {
+  code: string;
+  name: string;
+  itbis_aplica: boolean;
+  default_unit: string;
+};
 
 type Account = { id: string; name: string };
 
 type LineState = {
-  key: string;
-  service: string;
-  qty: string;
-  unit_price: string;
-  taxable: boolean;
-  cost: string;
+  key:              string;
+  charge_type_code: string;
+  item_description: string;
+  qty:              string;
+  unit_price:       string;
+  taxable:          boolean; // derivado del catálogo, no editado por el usuario
+  cost:             string;
 };
 
 type QuoteFormProps = {
   action: (formData: FormData) => Promise<void>;
-  accounts: Account[];
-  canSeeCosts: boolean;
-  defaultAccountId?: string;
-  defaultServiceType?: string;
-  defaultOrigin?: string;
-  defaultDestination?: string;
-  defaultCurrency?: string;
-  defaultNotes?: string;
-  defaultValidUntil?: string;
-  defaultLines?: LineState[];
-  quoteId?: string;
-  submitLabel?: string;
+  accounts:         Account[];
+  chargeTypes:      ChargeTypeCatalogItem[];
+  canSeeCosts:      boolean;
+  defaultAccountId?:    string;
+  defaultServiceType?:  string;
+  defaultOrigin?:       string;
+  defaultDestination?:  string;
+  defaultCurrency?:     string;
+  defaultNotes?:        string;
+  defaultValidUntil?:   string;
+  defaultLines?:        LineState[];
+  quoteId?:             string;
+  submitLabel?:         string;
 };
 
-const CURRENCIES = ["USD", "DOP", "EUR"];
-
 function emptyLine(key: string): LineState {
-  return { key, service: "", qty: "1", unit_price: "", taxable: true, cost: "" };
+  return { key, charge_type_code: "", item_description: "", qty: "1", unit_price: "", taxable: false, cost: "" };
 }
 
 let keyCounter = 0;
@@ -44,6 +52,7 @@ const nextKey = () => `line-${++keyCounter}`;
 export function QuoteForm({
   action,
   accounts,
+  chargeTypes,
   canSeeCosts,
   defaultAccountId = "",
   defaultServiceType = "mar_import",
@@ -73,6 +82,13 @@ export function QuoteForm({
     setLines((prev) => prev.map((l) => l.key === key ? { ...l, [field]: value } : l));
   }, []);
 
+  const handleTypeChange = useCallback((key: string, code: string) => {
+    const ct = chargeTypes.find((c) => c.code === code);
+    setLines((prev) => prev.map((l) =>
+      l.key === key ? { ...l, charge_type_code: code, taxable: ct?.itbis_aplica ?? false } : l
+    ));
+  }, [chargeTypes]);
+
   // Calcular totales para preview
   const mathLines = lines.map((l) => ({
     qty:        parseFloat(l.qty)        || 0,
@@ -88,11 +104,11 @@ export function QuoteForm({
   // Serializar para hidden inputs
   const linesJson = JSON.stringify(
     lines.map((l, i) => ({
-      service:    l.service,
+      charge_type_code: l.charge_type_code,
+      item_description: l.item_description || undefined,
       qty:        parseFloat(l.qty)        || 0,
       unit_price: parseFloat(l.unit_price) || 0,
       currency,
-      taxable:    l.taxable,
       sort_order: i,
     }))
   );
@@ -208,17 +224,20 @@ export function QuoteForm({
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
                 <label className="block sm:col-span-1">
-                  <span className={`${labelCls} text-xs`}>Descripción del servicio</span>
-                  <input
-                    type="text"
-                    value={line.service}
-                    onChange={(e) => updateLine(line.key, "service", e.target.value)}
-                    placeholder="Flete marítimo, manejo, etc."
+                  <span className={`${labelCls} text-xs`}>Categoría <span className="text-[var(--color-error-text)]">*</span></span>
+                  <select
+                    value={line.charge_type_code}
+                    onChange={(e) => handleTypeChange(line.key, e.target.value)}
                     required
                     className={inputCls}
-                  />
+                  >
+                    <option value="">— Selecciona una categoría —</option>
+                    {chargeTypes.map((ct) => (
+                      <option key={ct.code} value={ct.code}>{ct.name}</option>
+                    ))}
+                  </select>
                 </label>
 
                 <label className="block w-24">
@@ -245,20 +264,27 @@ export function QuoteForm({
                     className={inputCls}
                   />
                 </label>
+              </div>
 
-                <label className="flex items-center gap-2 pt-5">
+              <div className="mt-2">
+                <label className="block">
+                  <span className={`${labelCls} text-xs`}>Descripción adicional <span className={`font-normal ${mutedCls}`}>(opcional)</span></span>
                   <input
-                    type="checkbox"
-                    checked={line.taxable}
-                    onChange={(e) => updateLine(line.key, "taxable", e.target.checked)}
-                    className="h-4 w-4 rounded accent-[var(--color-primary)]"
+                    type="text"
+                    value={line.item_description}
+                    onChange={(e) => updateLine(line.key, "item_description", e.target.value)}
+                    placeholder="Detalles del servicio"
+                    className={inputCls}
                   />
-                  <span className="text-xs text-[var(--color-text)]">ITBIS</span>
                 </label>
               </div>
 
+              {line.taxable && (
+                <p className={`mt-1 text-xs ${mutedCls}`}>ITBIS 18% aplica (categoría local RD)</p>
+              )}
+
               {canSeeCosts && (
-                <div className="mt-2 grid gap-3 sm:grid-cols-[1fr_auto]">
+                <div className="mt-2">
                   <label className="block w-32">
                     <span className={`${labelCls} text-xs text-[var(--color-text-muted)]`}>Costo ({currency})</span>
                     <input

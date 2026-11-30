@@ -4,6 +4,7 @@ import { Badge, Card, EmptyState, Table, Td, Tr } from "@/components/ui";
 import { STAGE_LABELS, STAGE_BADGE_COLORS } from "@/lib/field-packs";
 import { createClient } from "@/lib/supabase/server";
 import { tenantFromHost } from "@/lib/tenant";
+import { tenantBase } from "@/lib/tenant-url";
 
 export default async function PortalFichaEmbarque({
   params,
@@ -15,24 +16,30 @@ export default async function PortalFichaEmbarque({
 
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
+  const base     = await tenantBase();
   if (!tenant) notFound();
 
-  // RLS garantiza que el cliente solo puede ver su propio embarque
   const [{ data: ship }, { data: events }, { data: docs }] = await Promise.all([
     supabase
       .from("shipments")
-      .select("id, number, stage_key, mode, origin_port_id, destination_port_id, eta, etd, cargo_description")
+      .select(`
+        id, number, stage_key, mode, direction,
+        origin_port_id, destination_port_id,
+        eta, etd, atd, ata,
+        cargo_description, weight_kg, volume_cbm, packages,
+        account_id, accounts!account_id(name)
+      `)
       .eq("id", id)
       .maybeSingle(),
     supabase
       .from("shipment_events")
-      .select("id, kind, note, occurred_at, visible_to_customer")
+      .select("id, kind, note, occurred_at")
       .eq("shipment_id", id)
       .eq("visible_to_customer", true)
       .order("occurred_at", { ascending: false }),
     supabase
       .from("shipment_documents")
-      .select("id, filename, kind, created_at, storage_path")
+      .select("id, filename, kind, created_at")
       .eq("shipment_id", id)
       .eq("visible_to_customer", true)
       .eq("scan_status", "clean")
@@ -40,6 +47,20 @@ export default async function PortalFichaEmbarque({
   ]);
 
   if (!ship) notFound();
+
+  // Cargar nombres de puertos
+  const portCodes = [...new Set(
+    [ship.origin_port_id, ship.destination_port_id].filter(Boolean) as string[]
+  )];
+  const { data: portRows } = portCodes.length
+    ? await supabase.from("ports").select("code, name").in("code", portCodes)
+    : { data: [] as Array<{ code: string; name: string }> };
+
+  const portName = (code: string | null) =>
+    portRows?.find(p => p.code === code)?.name ?? code ?? "—";
+
+  const clientName = (ship.accounts as { name?: string } | null)?.name ?? "—";
+  const modeLabel  = ship.mode === "ocean" ? "Marítimo" : ship.mode === "air" ? "Aéreo" : (ship.mode ?? "—");
 
   return (
     <div className="space-y-6">
@@ -49,41 +70,77 @@ export default async function PortalFichaEmbarque({
             Embarque {ship.number}
           </h1>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            {ship.origin_port_id} → {ship.destination_port_id}
+            {portName(ship.origin_port_id)} → {portName(ship.destination_port_id)}
           </p>
         </div>
         <Link
-          href="/portal"
+          href={`${base}/portal`}
           className="text-sm font-medium text-[var(--color-text-link)] hover:underline"
         >
           ← Volver
         </Link>
       </div>
 
-      {/* Resumen */}
+      {/* Resumen tipo BL */}
       <Card>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <div>
-            <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase">Etapa</p>
+            <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Etapa</p>
             <Badge color={STAGE_BADGE_COLORS[ship.stage_key] ?? "default"}>
               {STAGE_LABELS[ship.stage_key] ?? ship.stage_key}
             </Badge>
           </div>
           <div>
-            <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase">ETA</p>
-            <p className="mt-1 text-sm font-medium">{ship.eta ?? "—"}</p>
+            <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Modo</p>
+            <p className="mt-1 text-sm font-medium">{modeLabel}</p>
           </div>
           <div>
-            <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase">ETD</p>
-            <p className="mt-1 text-sm font-medium">{ship.etd ?? "—"}</p>
+            <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Cliente</p>
+            <p className="mt-1 text-sm font-medium">{clientName}</p>
           </div>
           <div>
-            <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase">Modo</p>
-            <p className="mt-1 text-sm capitalize">{ship.mode?.replace("_", " ")}</p>
+            <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Puerto origen (POL)</p>
+            <p className="mt-1 text-sm">{portName(ship.origin_port_id)}</p>
           </div>
+          <div>
+            <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Puerto destino (POD)</p>
+            <p className="mt-1 text-sm">{portName(ship.destination_port_id)}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">ETD</p>
+            <p className="mt-1 text-sm">{ship.etd ?? "—"}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">ETA</p>
+            <p className="mt-1 text-sm">{ship.eta ?? "—"}</p>
+          </div>
+          {ship.atd && (
+            <div>
+              <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Salida real (ATD)</p>
+              <p className="mt-1 text-sm">{ship.atd}</p>
+            </div>
+          )}
+          {ship.ata && (
+            <div>
+              <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Llegada real (ATA)</p>
+              <p className="mt-1 text-sm">{ship.ata}</p>
+            </div>
+          )}
+          {(ship.weight_kg || ship.volume_cbm || ship.packages) && (
+            <div className="col-span-2 sm:col-span-3">
+              <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Carga</p>
+              <p className="mt-1 text-sm">
+                {[
+                  ship.packages    ? `${ship.packages} bultos` : null,
+                  ship.weight_kg   ? `${ship.weight_kg} kg`    : null,
+                  ship.volume_cbm  ? `${ship.volume_cbm} m³`   : null,
+                ].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+          )}
           {ship.cargo_description && (
-            <div className="col-span-2">
-              <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase">Descripción</p>
+            <div className="col-span-2 sm:col-span-3">
+              <p className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Descripción</p>
               <p className="mt-1 text-sm">{ship.cargo_description}</p>
             </div>
           )}
@@ -134,7 +191,7 @@ export default async function PortalFichaEmbarque({
                 <Tr key={d.id}>
                   <Td>
                     <a
-                      href={`/archivos/${d.id}`}
+                      href={`${base}/archivos/${d.id}`}
                       target="_blank"
                       rel="noreferrer"
                       className="font-medium text-[var(--color-text-link)] hover:underline"

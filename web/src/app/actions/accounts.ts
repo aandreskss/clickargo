@@ -26,22 +26,33 @@ async function parse(formData: FormData, back: string) {
   }
 
   const parsed = AccountSchema.safeParse({
-    kind:   str(formData, "kind"),
-    name:   str(formData, "name"),
-    tax_id: str(formData, "tax_id"),
-    email:  str(formData, "email"),
-    phone:  str(formData, "phone"),
+    kind:        str(formData, "kind"),
+    name:        str(formData, "name"),
+    tax_id_type: str(formData, "tax_id_type"),
+    tax_id:      str(formData, "tax_id"),
+    email:       str(formData, "email"),
+    phone:       str(formData, "phone"),
+    address:     str(formData, "address"),
+    credit_days: str(formData, "credit_days") || "0",
   });
   if (!parsed.success) {
     redirect(errUrl(back, zodKey(parsed.error.issues[0]?.message ?? "")));
   }
 
-  const { kind, name, email, phone, tax_id: rawTaxId } = parsed.data;
+  const { kind, name, email, phone, address, tax_id: rawTaxId, tax_id_type, credit_days } = parsed.data;
+
+  // Validate tax_id by type: RNC requires 9 or 11 digits; other types accepted as-is.
+  let taxId: string | null = rawTaxId || null;
+  if (rawTaxId) {
+    if (tax_id_type === "RNC" || !tax_id_type) {
+      const pack = packFor(tenant.country);
+      const normalized = pack.normalizeTaxId(rawTaxId);
+      if (normalized === null) redirect(errUrl(back, "id_fiscal_invalido"));
+      taxId = normalized || null;
+    }
+  }
 
   const pack = packFor(tenant.country);
-  const taxId = pack.normalizeTaxId(rawTaxId ?? "");
-  if (taxId === null) redirect(errUrl(back, "id_fiscal_invalido"));
-
   const data: Record<string, string> = {};
   for (const f of pack.fields) {
     const v = str(formData, `data_${f.key}`);
@@ -52,7 +63,16 @@ async function parse(formData: FormData, back: string) {
   return {
     supabase,
     tenantId: tenant.id as string,
-    row: { kind, name, tax_id: taxId || null, email: email || null, phone: phone || null, data },
+    row: {
+      kind, name,
+      tax_id_type: tax_id_type || null,
+      tax_id: taxId,
+      email:   email   || null,
+      phone:   phone   || null,
+      address: address || null,
+      credit_days,
+      data,
+    },
   };
 }
 

@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Reportes" };
 import { createClient } from "@/lib/supabase/server";
 
 export default async function ReportesPage({
@@ -28,75 +31,124 @@ export default async function ReportesPage({
 
   const canSeeCosts = m?.can_see_costs === true;
 
-  const cards = [
+  const allCards = [
+    // ── Operativos (siempre visibles) ──────────────────────────────────
     {
       title: "Embarques por etapa",
-      description:
-        "Volumen de embarques mensual por etapa, modo, dirección y tipo de servicio.",
+      description: "Volumen mensual por etapa, modo, dirección y tipo de servicio.",
       href: `/t/${slug}/reportes/embarques-por-etapa`,
-      show: true,
+      restricted: false,
     },
     {
       title: "Puntualidad",
-      description:
-        "Retraso promedio por naviera. Embarques entregados tarde y ETAs vencidas activas.",
+      description: "Retraso por naviera. ETAs vencidas activas y tasa de entrega tarde.",
       href: `/t/${slug}/reportes/puntualidad`,
-      show: true,
+      restricted: false,
     },
     {
       title: "Embudo de cotizaciones",
-      description:
-        "Distribución de cotizaciones por estado, vendedor y mes. Tasa de conversión.",
+      description: "Cotizaciones por estado, vendedor y mes. Tasa de conversión.",
       href: `/t/${slug}/reportes/embudo-cotizaciones`,
-      show: true,
+      restricted: false,
     },
     {
+      title: "Embarques por cliente",
+      description: "Volumen de embarques por cliente, mes, modo y dirección.",
+      href: `/t/${slug}/reportes/embarques-por-cliente`,
+      restricted: false,
+    },
+    {
+      title: "Trámites aduaneros",
+      description: "Completitud de trámites en embarques con gestión de aduana.",
+      href: `/t/${slug}/reportes/tramites-aduaneros`,
+      restricted: false,
+    },
+    {
+      title: "Comparativa de servicios",
+      description: "Marítimo vs. aéreo, importación vs. exportación. Puntualidad comparada.",
+      href: `/t/${slug}/reportes/comparativa-servicios`,
+      restricted: false,
+    },
+    {
+      title: "Pipeline de prefacturas",
+      description: "Distribución de prefacturas por estado (borrador → facturada).",
+      href: `/t/${slug}/reportes/prefacturas-por-estado`,
+      restricted: false,
+    },
+    // ── Financieros (requieren can_see_costs) ──────────────────────────
+    {
       title: "Rentabilidad",
-      description:
-        "Venta, costo y margen por embarque agrupado por cliente, ruta o mes.",
+      description: "Venta, costo y margen por embarque. Agrupable por cliente, ruta o mes.",
       href: `/t/${slug}/reportes/rentabilidad`,
-      show: canSeeCosts,
+      restricted: true,
+    },
+    {
+      title: "Ventas mensuales",
+      description: "Ingresos en USD y DOP por vendedor y mes. Basado en prefacturas enviadas.",
+      href: `/t/${slug}/reportes/ventas-mensuales`,
+      restricted: true,
+    },
+    {
+      title: "Comisiones",
+      description: "Comisión calculada por vendedor según tasa configurada en membresía.",
+      href: `/t/${slug}/reportes/comisiones`,
+      restricted: true,
+    },
+    {
+      title: "Cuentas por cobrar",
+      description: "Aging de prefacturas pendientes (vigente, 1–30, 31–60, 61–90, 90+).",
+      href: `/t/${slug}/reportes/cxc`,
+      restricted: true,
+    },
+    {
+      title: "Cuentas por pagar",
+      description: "Costos internos por proveedor. Aproximación basada en cargos de embarques.",
+      href: `/t/${slug}/reportes/cxp`,
       restricted: true,
     },
   ];
+
+  const visibleCards  = allCards.filter((c) => !c.restricted || canSeeCosts);
+  const lockedCards   = allCards.filter((c) => c.restricted && !canSeeCosts);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-bold text-[var(--color-text)]">Reportes</h1>
         <p className="text-sm text-[var(--color-text-muted)]">
-          Análisis operativos del negocio
+          Análisis operativos y financieros del negocio
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {cards
-          .filter((c) => c.show)
-          .map((c) => (
-            <Link key={c.href} href={c.href} className="group block">
-              <Card className="h-full transition-shadow hover:shadow-md">
-                <h2 className="mb-1 font-semibold text-[var(--color-text)] group-hover:text-[var(--color-primary)]">
-                  {c.title}
-                </h2>
-                <p className="text-sm text-[var(--color-text-muted)]">
-                  {c.description}
-                </p>
-              </Card>
-            </Link>
-          ))}
-
-        {!canSeeCosts && (
-          <div className="sm:col-span-1">
-            <Card className="opacity-60">
-              <h2 className="mb-1 font-semibold text-[var(--color-text)]">
-                Rentabilidad
+        {visibleCards.map((c) => (
+          <Link key={c.href} href={c.href} className="group block">
+            <Card className="h-full transition-shadow hover:shadow-md">
+              <h2 className="mb-1 font-semibold text-[var(--color-text)] group-hover:text-[var(--color-primary)]">
+                {c.title}
               </h2>
               <p className="text-sm text-[var(--color-text-muted)]">
-                Requiere permiso de ver costos. Contacta al administrador.
+                {c.description}
+              </p>
+            </Card>
+          </Link>
+        ))}
+
+        {lockedCards.map((c) => (
+          <div key={c.href}>
+            <Card className="opacity-50 cursor-not-allowed">
+              <h2 className="mb-1 font-semibold text-[var(--color-text)]">
+                {c.title}
+              </h2>
+              <p className="text-sm text-[var(--color-text-muted)]">
+                {c.description}
+              </p>
+              <p className="mt-2 text-xs text-[var(--color-text-muted)] italic">
+                Requiere permiso de ver costos.
               </p>
             </Card>
           </div>
-        )}
+        ))}
       </div>
     </div>
   );

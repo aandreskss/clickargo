@@ -1,5 +1,8 @@
-﻿import Link from "next/link";
+﻿import type { Metadata } from "next";
+import Link from "next/link";
 import { Button, Card, EmptyState, Field, Notice, Table, Tabs, Td, Tr, Badge } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Embarques" };
 import { STAGE_LABELS, STAGE_BADGE_COLORS, SHIPMENT_MODES } from "@/lib/field-packs";
 import { TERMINAL_STAGES } from "@/lib/stage-rules";
 import { decode } from "@/lib/messages";
@@ -63,7 +66,7 @@ export default async function Embarques({
 
       <form className="flex flex-wrap gap-2" action="/embarques">
         {stage && <input type="hidden" name="stage" value={stage} />}
-        <Field name="q" label="" defaultValue={q} placeholder="Número, BL, booking, cliente…" required={false} />
+        <Field name="q" label="" aria-label="Buscar embarques" defaultValue={q} placeholder="Buscar por número, BL o cliente…" required={false} />
         <Button>Buscar</Button>
       </form>
 

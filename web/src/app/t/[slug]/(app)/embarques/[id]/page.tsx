@@ -29,7 +29,7 @@ import { FileDropZone } from "@/components/file-drop-zone";
 import { ConfirmAction } from "@/components/confirm-action";
 import CargoForm from "./cargo-form";
 import { generateTrackingLink, revokeTrackingLink, enqueueManualNotification } from "@/app/actions/portal";
-import { tenantExternalUrl } from "@/lib/tenant-url";
+import { tenantExternalUrl, tenantBase } from "@/lib/tenant-url";
 
 export default async function FichaEmbarque({
   params,
@@ -40,6 +40,7 @@ export default async function FichaEmbarque({
 }) {
   const { slug, id } = await params;
   const { ok, error, tab = "resumen", tracking_token } = await searchParams;
+  const base = await tenantBase();
   const activeTab = ["resumen","carga","tramites","cargos","almacenaje","documentos","historial","tracking"].includes(tab) ? tab : "resumen";
   const okMsg    = decode(ok);
   const errorMsg = decode(error);
@@ -229,7 +230,7 @@ export default async function FichaEmbarque({
       ? advanceCheck.missing.map((f) => SHIPMENT_FIELD_LABELS[f] ?? f).join(", ")
       : "";
 
-  const baseUrl = `/embarques/${id}`;
+  const baseUrl = `${base}/embarques/${id}`;
   const TABS = [
     { value: "resumen",    label: "Resumen",             href: `${baseUrl}?tab=resumen`    },
     { value: "carga",      label: "Carga y contenedores", href: `${baseUrl}?tab=carga`      },
@@ -293,11 +294,11 @@ export default async function FichaEmbarque({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link href="/embarques">
+          <Link href={`${base}/embarques`}>
             <Button variant="ghost" type="button">← Volver</Button>
           </Link>
           {!isTerminal && (
-            <Link href={`/embarques/${id}/editar`}>
+            <Link href={`${base}/embarques/${id}/editar`}>
               <Button variant="ghost" type="button">Editar</Button>
             </Link>
           )}
@@ -412,7 +413,7 @@ export default async function FichaEmbarque({
                 <dt className="font-medium text-[var(--color-text-muted)]">Cotización de origen</dt>
                 <dd>
                   <Link
-                    href={`/cotizaciones/${ship.quote_id}`}
+                    href={`${base}/cotizaciones/${ship.quote_id}`}
                     className="text-[var(--color-primary)] hover:underline"
                   >
                     Ver cotización
@@ -822,7 +823,7 @@ export default async function FichaEmbarque({
                 <p className="text-sm text-[var(--color-text)]">
                   Este embarque forma parte del master{" "}
                   <Link
-                    href={`/masters/${master.id}`}
+                    href={`${base}/masters/${master.id}`}
                     className="font-semibold text-[var(--color-primary)] hover:underline"
                   >
                     {master.number}
@@ -898,7 +899,7 @@ export default async function FichaEmbarque({
               )}
               {!isTerminal && (availableMasters ?? []).length === 0 && (
                 <div className="mt-4">
-                  <Link href="/masters/nuevo">
+                  <Link href={`${base}/masters/nuevo`}>
                     <Button variant="secondary" type="button">Crear master</Button>
                   </Link>
                 </div>

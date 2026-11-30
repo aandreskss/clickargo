@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PortSelect, type Port } from "@/components/port-select";
 import { createMaster } from "@/app/actions/masters";
 import { env } from "@/lib/env";
+import { tenantBase } from "@/lib/tenant-url";
 
 const TRACKING_PROVIDERS = [
   { value: "manual",     label: "Manual (sin proveedor externo)" },
@@ -24,6 +25,7 @@ export default async function NuevoMasterPage({
   const errorMsg = decode(error);
 
   const supabase = await createClient();
+  const base = await tenantBase();
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
 
@@ -49,7 +51,7 @@ export default async function NuevoMasterPage({
             Crea un BL maestro para agrupar embarques.
           </p>
         </div>
-        <Link href="/masters">
+        <Link href={`${base}/masters`}>
           <Button variant="ghost" type="button">← Volver</Button>
         </Link>
       </div>
@@ -169,7 +171,7 @@ export default async function NuevoMasterPage({
 
         <div className="flex gap-3">
           <Button type="submit">Guardar master</Button>
-          <Link href="/masters">
+          <Link href={`${base}/masters`}>
             <Button variant="ghost" type="button">Cancelar</Button>
           </Link>
         </div>

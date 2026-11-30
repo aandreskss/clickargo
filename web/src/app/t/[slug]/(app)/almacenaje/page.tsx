@@ -6,6 +6,7 @@ export const metadata: Metadata = { title: "Almacenaje" };
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { calcStay } from "@/lib/storage-math";
+import { tenantBase } from "@/lib/tenant-url";
 
 type StayRow = {
   id: string;
@@ -43,6 +44,7 @@ export default async function AlmacenajePage({
   const errorMsg     = decode(error);
 
   const supabase = await createClient();
+  const base = await tenantBase();
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
 
@@ -114,7 +116,7 @@ export default async function AlmacenajePage({
                 <Tr key={s.id}>
                   <Td>
                     <Link
-                      href={`/embarques/${s.shipment_id}?tab=almacenaje`}
+                      href={`${base}/embarques/${s.shipment_id}?tab=almacenaje`}
                       className="font-medium text-[var(--color-primary)] hover:underline"
                     >
                       {s.shipment?.number ?? "—"}

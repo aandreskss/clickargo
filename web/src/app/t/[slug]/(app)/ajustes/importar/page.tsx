@@ -3,6 +3,7 @@ import { tenantFromHost } from "@/lib/tenant";
 import { decode } from "@/lib/messages";
 import { uploadCsv } from "@/app/actions/import";
 import { PageHeader, Card, Button, Notice, Stepper, Tabs } from "@/components/ui";
+import { tenantBase } from "@/lib/tenant-url";
 
 function ajustesTabs(slug: string) {
   return [
@@ -36,6 +37,7 @@ export default async function ImportarPage({
   const sp      = await searchParams;
   const supabase = await createClient();
   const tenant  = await tenantFromHost();
+  const base = await tenantBase();
 
   // Últimos 5 lotes del tenant para mostrar historial
   const { data: batches } = await supabase
@@ -153,7 +155,7 @@ export default async function ImportarPage({
                     </span>
                   )}
                   <a
-                    href={`/ajustes/importar/${b.id}/resultado`}
+                    href={`${base}/ajustes/importar/${b.id}/resultado`}
                     className="text-[var(--color-primary)] hover:underline"
                   >
                     Ver

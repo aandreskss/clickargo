@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { tenantFromHost } from "@/lib/tenant";
 import { saveMapping } from "@/app/actions/import";
 import { Card, Button, Stepper } from "@/components/ui";
+import { tenantBase } from "@/lib/tenant-url";
 
 const WIZARD_STEPS = [
   { label: "Archivo" },
@@ -52,6 +53,7 @@ export default async function MapeoPage({
   const { batchId } = await params;
   const supabase    = await createClient();
   const tenant      = await tenantFromHost();
+  const base        = await tenantBase();
 
   const { data: batch } = await supabase
     .from("import_batches")
@@ -141,7 +143,7 @@ export default async function MapeoPage({
 
           <div className="flex justify-between pt-2">
             <a
-              href="/ajustes/importar"
+              href={`${base}/ajustes/importar`}
               className="rounded-[var(--radius)] border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)]"
             >
               ← Cancelar

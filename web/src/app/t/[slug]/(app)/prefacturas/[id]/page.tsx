@@ -7,6 +7,7 @@ import { voidPreInvoice, markInvoiced, sendToErp } from "@/app/actions/pre-invoi
 import { SendEmailTrigger } from "@/components/send-email-trigger";
 import { sendPreInvoicePdf } from "@/app/actions/documents";
 import { ConfirmAction } from "@/components/confirm-action";
+import { tenantBase } from "@/lib/tenant-url";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -37,6 +38,7 @@ export default async function FichaPreFactura({
   const { ok, error } = await searchParams;
   const okMsg    = decode(ok);
   const errorMsg = decode(error);
+  const base = await tenantBase();
 
   if (!UUID_RE.test(id)) notFound();
 
@@ -105,7 +107,7 @@ export default async function FichaPreFactura({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/prefacturas">
+          <Link href={`${base}/prefacturas`}>
             <Button variant="ghost" type="button">← Volver</Button>
           </Link>
           {canExport && !isVoid && (

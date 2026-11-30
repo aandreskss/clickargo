@@ -5,6 +5,7 @@ import { Badge, Button, Card, EmptyState, Table, Td, Tr } from "@/components/ui"
 export const metadata: Metadata = { title: "Masters" };
 import { STAGE_LABELS, STAGE_BADGE_COLORS, SHIPMENT_MODES, type BadgeColor } from "@/lib/field-packs";
 import { createClient } from "@/lib/supabase/server";
+import { tenantBase } from "@/lib/tenant-url";
 
 export default async function MastersPage({
   params,
@@ -17,6 +18,7 @@ export default async function MastersPage({
   const { q = "", mode = "" } = await searchParams;
 
   const supabase = await createClient();
+  const base = await tenantBase();
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
 
@@ -45,7 +47,7 @@ export default async function MastersPage({
             BL maestros que agrupan embarques (houses).
           </p>
         </div>
-        <Link href="/masters/nuevo">
+        <Link href={`${base}/masters/nuevo`}>
           <Button>+ Nuevo master</Button>
         </Link>
       </div>
@@ -70,7 +72,7 @@ export default async function MastersPage({
         </select>
         <Button type="submit" variant="secondary">Buscar</Button>
         {(q || mode) && (
-          <Link href="/masters">
+          <Link href={`${base}/masters`}>
             <Button type="button" variant="ghost">Limpiar</Button>
           </Link>
         )}
@@ -87,7 +89,7 @@ export default async function MastersPage({
             }
             action={
               !q && !mode
-                ? { label: "Crear primer master", href: "/masters/nuevo" }
+                ? { label: "Crear primer master", href: `${base}/masters/nuevo` }
                 : undefined
             }
           />
@@ -102,7 +104,7 @@ export default async function MastersPage({
                 <Tr key={m.id}>
                   <Td>
                     <Link
-                      href={`/masters/${m.id}`}
+                      href={`${base}/masters/${m.id}`}
                       className="font-semibold text-[var(--color-primary)] hover:underline"
                     >
                       {m.number}

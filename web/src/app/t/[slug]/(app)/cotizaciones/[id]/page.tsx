@@ -9,6 +9,7 @@ import { changeQuoteStatus, duplicateQuote, deleteQuote } from "@/app/actions/qu
 import { convertQuoteToShipment } from "@/app/actions/shipments";
 import { SendEmailTrigger } from "@/components/send-email-trigger";
 import { sendQuotePdf } from "@/app/actions/documents";
+import { tenantBase } from "@/lib/tenant-url";
 
 export default async function DetalleCotizacion({ params, searchParams }: {
   params: Promise<{ slug: string; id: string }>;
@@ -18,6 +19,7 @@ export default async function DetalleCotizacion({ params, searchParams }: {
   const { ok, error } = await searchParams;
   const okMsg    = decode(ok);
   const errorMsg = decode(error);
+  const base = await tenantBase();
 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
@@ -106,7 +108,7 @@ export default async function DetalleCotizacion({ params, searchParams }: {
             {quote.destination && ` → ${quote.destination}`}
           </p>
         </div>
-        <Link href="/cotizaciones">
+        <Link href={`${base}/cotizaciones`}>
           <Button variant="ghost" type="button">← Volver</Button>
         </Link>
       </div>
@@ -214,7 +216,7 @@ export default async function DetalleCotizacion({ params, searchParams }: {
         <h2 className="mb-3 font-semibold text-[var(--color-text)]">Acciones</h2>
         <div className="flex flex-wrap gap-2">
           {isDraft && (
-            <Link href={`/cotizaciones/${id}/editar`}>
+            <Link href={`${base}/cotizaciones/${id}/editar`}>
               <Button type="button" variant="ghost">Editar</Button>
             </Link>
           )}
@@ -263,7 +265,7 @@ export default async function DetalleCotizacion({ params, searchParams }: {
           )}
 
           {quote.status === "converted" && linkedShipment && (
-            <Link href={`/embarques/${linkedShipment.id}`}>
+            <Link href={`${base}/embarques/${linkedShipment.id}`}>
               <Button variant="ghost" type="button">Ver embarque {linkedShipment.number}</Button>
             </Link>
           )}

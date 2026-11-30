@@ -4,6 +4,7 @@ import { tenantFromHost } from "@/lib/tenant";
 import { previewImport } from "@/app/actions/import";
 import { confirmImport } from "@/app/actions/import";
 import { Card, Button, Badge, Stepper } from "@/components/ui";
+import { tenantBase } from "@/lib/tenant-url";
 
 const WIZARD_STEPS = [
   { label: "Archivo" },
@@ -21,6 +22,7 @@ export default async function PreviewPage({
   const { batchId } = await params;
   const supabase    = await createClient();
   const tenant      = await tenantFromHost();
+  const base        = await tenantBase();
 
   const { data: batch } = await supabase
     .from("import_batches")
@@ -90,7 +92,7 @@ export default async function PreviewPage({
       <Card>
         <div className="flex flex-wrap gap-3">
           <a
-            href={`/ajustes/importar/${batchId}/mapeo`}
+            href={`${base}/ajustes/importar/${batchId}/mapeo`}
             className="rounded-[var(--radius)] border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)]"
           >
             ← Corregir mapeo

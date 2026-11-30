@@ -5,6 +5,7 @@ export const metadata: Metadata = { title: "Clientes" };
 import { ACCOUNT_KINDS, kindLabel } from "@/lib/field-packs";
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
+import { tenantBase } from "@/lib/tenant-url";
 
 const PAGE = 50;
 
@@ -17,6 +18,7 @@ export default async function Clientes({ params, searchParams }: {
   const errorMsg = decode(error);
   const okMsg = decode(ok);
   const supabase = await createClient();
+  const base = await tenantBase();
 
   // Obtener el tenant para pasárselo al RPC.
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
@@ -33,11 +35,11 @@ export default async function Clientes({ params, searchParams }: {
   });
 
   const tabs = [
-    { value: "", label: "Todos", href: `/clientes${q ? `?q=${encodeURIComponent(q)}` : ""}` },
+    { value: "", label: "Todos", href: `${base}/clientes${q ? `?q=${encodeURIComponent(q)}` : ""}` },
     ...ACCOUNT_KINDS.map((k) => ({
       value: k.value,
       label: k.plural,
-      href: `/clientes?${new URLSearchParams({ ...(q && { q }), tipo: k.value })}`,
+      href: `${base}/clientes?${new URLSearchParams({ ...(q && { q }), tipo: k.value })}`,
     })),
   ];
 
@@ -45,14 +47,14 @@ export default async function Clientes({ params, searchParams }: {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-[var(--color-text)]">Clientes y contactos</h1>
-        <a href="/clientes/nuevo">
+        <a href={`${base}/clientes/nuevo`}>
           <Button type="button">+ Nuevo</Button>
         </a>
       </div>
 
       <Notice error={errorMsg} info={okMsg} />
 
-      <form className="flex gap-2" action="/clientes">
+      <form className="flex gap-2" action={`${base}/clientes`}>
         {tipo && <input type="hidden" name="tipo" value={tipo} />}
         <Field name="q" label="" aria-label="Buscar clientes" defaultValue={q} placeholder="Buscar por nombre, RNC, correo o teléfono…" required={false} />
         <Button>Buscar</Button>
@@ -64,8 +66,8 @@ export default async function Clientes({ params, searchParams }: {
         {rows?.length ? (
           <Table cols={["Nombre", "Tipo", "ID fiscal", "Correo", "Teléfono"]}>
             {rows.map((r: { id: string; kind: string; name: string; tax_id: string | null; email: string | null; phone: string | null }) => (
-              <Tr key={r.id} href={`/clientes/${r.id}`}>
-                <Td><a href={`/clientes/${r.id}`} className="font-medium text-[var(--color-text-link)] hover:underline">{r.name}</a></Td>
+              <Tr key={r.id} href={`${base}/clientes/${r.id}`}>
+                <Td><a href={`${base}/clientes/${r.id}`} className="font-medium text-[var(--color-text-link)] hover:underline">{r.name}</a></Td>
                 <Td>{kindLabel(r.kind)}</Td>
                 <Td className="hidden sm:table-cell text-[var(--color-text-muted)]">{r.tax_id ?? "—"}</Td>
                 <Td className="hidden md:table-cell text-[var(--color-text-muted)]">{r.email ?? "—"}</Td>

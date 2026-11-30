@@ -4,6 +4,7 @@ import { SHIPMENT_MODES, SHIPMENT_DIRECTIONS } from "@/lib/field-packs";
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { createShipmentStep1 } from "@/app/actions/shipments";
+import { tenantBase } from "@/lib/tenant-url";
 
 const STEPS = [
   { label: "Cliente y modo" },
@@ -22,6 +23,7 @@ export default async function NuevoEmbarquePaso1({
   const { from_quote, error } = await searchParams;
   const errorMsg = decode(error);
   const supabase = await createClient();
+  const base = await tenantBase();
 
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
@@ -97,7 +99,7 @@ export default async function NuevoEmbarquePaso1({
         </Card>
 
         <div className="flex justify-end gap-3">
-          <a href="/embarques"><Button type="button" variant="ghost">Cancelar</Button></a>
+          <a href={`${base}/embarques`}><Button type="button" variant="ghost">Cancelar</Button></a>
           <Button type="submit">Siguiente →</Button>
         </div>
       </form>

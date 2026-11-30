@@ -5,6 +5,7 @@ import { Badge, Card, EmptyState, Notice, Table, Td, Tr } from "@/components/ui"
 export const metadata: Metadata = { title: "Prefacturas" };
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
+import { tenantBase } from "@/lib/tenant-url";
 
 const STATUS_LABELS: Record<string, string> = {
   draft:        "Borrador",
@@ -35,6 +36,7 @@ export default async function Prefacturas({
   const errorMsg = decode(error);
 
   const supabase = await createClient();
+  const base = await tenantBase();
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
 
@@ -88,7 +90,7 @@ export default async function Prefacturas({
         {statusTabs.map((s) => (
           <Link
             key={s.value}
-            href={`/prefacturas${s.value ? `?status=${s.value}` : ""}`}
+            href={`${base}/prefacturas${s.value ? `?status=${s.value}` : ""}`}
             className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
               status === s.value
                 ? "bg-[var(--color-primary)] text-[var(--color-primary-text)]"
@@ -111,7 +113,7 @@ export default async function Prefacturas({
         <Card className="p-0">
           <Table cols={["Número", "Cliente", "Total", "Estado", "Fecha"]}>
             {(rows ?? []).map((pi) => (
-              <Tr key={pi.id} href={`/prefacturas/${pi.id}`}>
+              <Tr key={pi.id} href={`${base}/prefacturas/${pi.id}`}>
                 <Td>
                   <span className="font-mono font-semibold text-[var(--color-text)]">{pi.number}</span>
                 </Td>

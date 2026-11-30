@@ -4,6 +4,7 @@ import { SHIPMENT_MODES, SHIPMENT_DIRECTIONS, STAGE_LABELS } from "@/lib/field-p
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { updateShipmentStep3 } from "@/app/actions/shipments";
+import { tenantBase } from "@/lib/tenant-url";
 
 const STEPS = [
   { label: "Cliente y modo" },
@@ -22,6 +23,7 @@ export default async function PasoFechas({
   const { error } = await searchParams;
   const errorMsg = decode(error);
   const supabase = await createClient();
+  const base = await tenantBase();
 
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
@@ -107,7 +109,7 @@ export default async function PasoFechas({
         </Card>
 
         <div className="flex justify-end gap-3">
-          <a href={`/embarques/${id}/paso/2`}>
+          <a href={`${base}/embarques/${id}/paso/2`}>
             <Button type="button" variant="ghost">← Anterior</Button>
           </a>
           <Button type="submit">Crear embarque</Button>

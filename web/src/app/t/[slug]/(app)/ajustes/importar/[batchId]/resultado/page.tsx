@@ -4,6 +4,7 @@ import { tenantFromHost } from "@/lib/tenant";
 import { revertImport } from "@/app/actions/import";
 import { decode } from "@/lib/messages";
 import { Card, Button, Badge, Notice, Stepper } from "@/components/ui";
+import { tenantBase } from "@/lib/tenant-url";
 
 const WIZARD_STEPS = [
   { label: "Archivo" },
@@ -24,6 +25,7 @@ export default async function ResultadoPage({
   const sp          = await searchParams;
   const supabase    = await createClient();
   const tenant      = await tenantFromHost();
+  const base        = await tenantBase();
 
   const { data: batch } = await supabase
     .from("import_batches")
@@ -47,9 +49,9 @@ export default async function ResultadoPage({
     accounts: "Cuentas", quotes: "Cotizaciones", shipments: "Embarques",
   };
   const entityHref: Record<string, string> = {
-    accounts:  "/cuentas",
-    quotes:    "/cotizaciones",
-    shipments: "/embarques",
+    accounts:  `${base}/cuentas`,
+    quotes:    `${base}/cotizaciones`,
+    shipments: `${base}/embarques`,
   };
   const statusLabel: Record<string, string> = {
     previewed: "Pendiente",
@@ -138,7 +140,7 @@ export default async function ResultadoPage({
       <Card>
         <div className="flex flex-wrap gap-3">
           <a
-            href="/ajustes/importar"
+            href={`${base}/ajustes/importar`}
             className="rounded-[var(--radius)] border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)]"
           >
             Nueva importación

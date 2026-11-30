@@ -7,6 +7,7 @@ import { QUOTE_STATUSES, serviceTypeLabel, statusConfig } from "@/lib/field-pack
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { fmtMoney } from "@/lib/quote-math";
+import { tenantBase } from "@/lib/tenant-url";
 
 const PAGE = 50;
 
@@ -19,6 +20,7 @@ export default async function Cotizaciones({ params, searchParams }: {
   const errorMsg = decode(error);
   const okMsg = decode(ok);
   const supabase = await createClient();
+  const base = await tenantBase();
 
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
@@ -33,11 +35,11 @@ export default async function Cotizaciones({ params, searchParams }: {
   });
 
   const tabs = [
-    { value: "",         label: "Todas",      href: `/cotizaciones${q ? `?q=${encodeURIComponent(q)}` : ""}` },
+    { value: "",         label: "Todas",      href: `${base}/cotizaciones${q ? `?q=${encodeURIComponent(q)}` : ""}` },
     ...QUOTE_STATUSES.map((s) => ({
       value: s.value,
       label: s.label,
-      href:  `/cotizaciones?${new URLSearchParams({ ...(q && { q }), status: s.value })}`,
+      href:  `${base}/cotizaciones?${new URLSearchParams({ ...(q && { q }), status: s.value })}`,
     })),
   ];
 
@@ -45,14 +47,14 @@ export default async function Cotizaciones({ params, searchParams }: {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-[var(--color-text)]">Cotizaciones</h1>
-        <Link href="/cotizaciones/nueva">
+        <Link href={`${base}/cotizaciones/nueva`}>
           <Button type="button">+ Nueva</Button>
         </Link>
       </div>
 
       <Notice error={errorMsg} info={okMsg} />
 
-      <form className="flex gap-2" action="/cotizaciones">
+      <form className="flex gap-2" action={`${base}/cotizaciones`}>
         {status && <input type="hidden" name="status" value={status} />}
         <Field name="q" label="" aria-label="Buscar cotizaciones" defaultValue={q} placeholder="Buscar por número o cliente…" required={false} />
         <Button>Buscar</Button>
@@ -75,9 +77,9 @@ export default async function Cotizaciones({ params, searchParams }: {
             }) => {
               const sc = statusConfig(r.status);
               return (
-                <Tr key={r.id} href={`/cotizaciones/${r.id}`}>
+                <Tr key={r.id} href={`${base}/cotizaciones/${r.id}`}>
                   <Td>
-                    <a href={`/cotizaciones/${r.id}`} className="font-medium text-[var(--color-text-link)] hover:underline">
+                    <a href={`${base}/cotizaciones/${r.id}`} className="font-medium text-[var(--color-text-link)] hover:underline">
                       {r.number}
                     </a>
                   </Td>

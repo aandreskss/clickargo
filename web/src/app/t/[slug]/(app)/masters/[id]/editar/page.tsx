@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PortSelect, type Port } from "@/components/port-select";
 import { updateMaster } from "@/app/actions/masters";
 import { env } from "@/lib/env";
+import { tenantBase } from "@/lib/tenant-url";
 
 const TRACKING_PROVIDERS = [
   { value: "manual",     label: "Manual (sin proveedor externo)" },
@@ -27,6 +28,7 @@ export default async function EditarMasterPage({
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
+  const base = await tenantBase();
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
 
@@ -64,7 +66,7 @@ export default async function EditarMasterPage({
             Modifica los datos del BL maestro.
           </p>
         </div>
-        <Link href={`/masters/${id}`}>
+        <Link href={`${base}/masters/${id}`}>
           <Button variant="ghost" type="button">← Volver</Button>
         </Link>
       </div>
@@ -197,7 +199,7 @@ export default async function EditarMasterPage({
 
         <div className="flex gap-3">
           <Button type="submit">Guardar cambios</Button>
-          <Link href={`/masters/${id}`}>
+          <Link href={`${base}/masters/${id}`}>
             <Button variant="ghost" type="button">Cancelar</Button>
           </Link>
         </div>

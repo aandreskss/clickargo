@@ -7,6 +7,7 @@ import { STAGE_LABELS, STAGE_BADGE_COLORS, SHIPMENT_MODES } from "@/lib/field-pa
 import { TERMINAL_STAGES } from "@/lib/stage-rules";
 import { decode } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
+import { tenantBase } from "@/lib/tenant-url";
 
 const PAGE = 50;
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
@@ -28,6 +29,7 @@ export default async function Embarques({
   const errorMsg = decode(error);
   const okMsg = decode(ok);
   const supabase = await createClient();
+  const base = await tenantBase();
 
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
@@ -45,11 +47,11 @@ export default async function Embarques({
   const threeDaysFromNow = new Date(Date.now() + THREE_DAYS_MS).toISOString().split("T")[0];
 
   const tabs = [
-    { value: "", label: "Todos", href: `/embarques${q ? `?q=${encodeURIComponent(q)}` : ""}` },
+    { value: "", label: "Todos", href: `${base}/embarques${q ? `?q=${encodeURIComponent(q)}` : ""}` },
     ...STAGE_TABS.map((s) => ({
       value: s,
       label: STAGE_LABELS[s] ?? s,
-      href: `/embarques?${new URLSearchParams({ ...(q && { q }), stage: s })}`,
+      href: `${base}/embarques?${new URLSearchParams({ ...(q && { q }), stage: s })}`,
     })),
   ];
 
@@ -57,14 +59,14 @@ export default async function Embarques({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-[var(--color-text)]">Embarques</h1>
-        <Link href="/embarques/nuevo">
+        <Link href={`${base}/embarques/nuevo`}>
           <Button type="button">+ Nuevo</Button>
         </Link>
       </div>
 
       <Notice error={errorMsg} info={okMsg} />
 
-      <form className="flex flex-wrap gap-2" action="/embarques">
+      <form className="flex flex-wrap gap-2" action={`${base}/embarques`}>
         {stage && <input type="hidden" name="stage" value={stage} />}
         <Field name="q" label="" aria-label="Buscar embarques" defaultValue={q} placeholder="Buscar por número, BL o cliente…" required={false} />
         <Button>Buscar</Button>
@@ -89,9 +91,9 @@ export default async function Embarques({
               const modeLabel = SHIPMENT_MODES.find((m) => m.value === r.mode)?.label ?? r.mode;
 
               return (
-                <Tr key={r.id} href={`/embarques/${r.id}`}>
+                <Tr key={r.id} href={`${base}/embarques/${r.id}`}>
                   <Td>
-                    <a href={`/embarques/${r.id}`} className="font-medium text-[var(--color-text-link)] hover:underline">
+                    <a href={`${base}/embarques/${r.id}`} className="font-medium text-[var(--color-text-link)] hover:underline">
                       {r.number}
                     </a>
                   </Td>

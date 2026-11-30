@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   linkShipment, unlinkShipment, addManualTrackingEvent, acceptSuggestion, dismissSuggestion,
 } from "@/app/actions/masters";
+import { tenantBase } from "@/lib/tenant-url";
 
 export default async function FichaMaster({
   params,
@@ -23,6 +24,7 @@ export default async function FichaMaster({
   const { ok, error, tab = "resumen" } = await searchParams;
   const okMsg    = decode(ok);
   const errorMsg = decode(error);
+  const base = await tenantBase();
 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
@@ -101,7 +103,7 @@ export default async function FichaMaster({
   const stageLabel = STAGE_LABELS[stageKey] ?? stageKey;
   const modeLabel  = SHIPMENT_MODES.find((m) => m.value === master.mode)?.label ?? master.mode ?? "—";
 
-  const baseUrl = `/masters/${id}`;
+  const baseUrl = `${base}/masters/${id}`;
   const TABS = [
     { value: "resumen",      label: "Resumen",      href: `${baseUrl}?tab=resumen`      },
     { value: "houses",       label: "Houses",        href: `${baseUrl}?tab=houses`       },
@@ -152,10 +154,10 @@ export default async function FichaMaster({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link href="/masters">
+          <Link href={`${base}/masters`}>
             <Button variant="ghost" type="button">← Volver</Button>
           </Link>
-          <Link href={`/masters/${id}/editar`}>
+          <Link href={`${base}/masters/${id}/editar`}>
             <Button variant="ghost" type="button">Editar</Button>
           </Link>
         </div>
@@ -313,7 +315,7 @@ export default async function FichaMaster({
                     <Tr key={h.id}>
                       <Td>
                         <Link
-                          href={`/embarques/${h.id}`}
+                          href={`${base}/embarques/${h.id}`}
                           className="font-semibold text-[var(--color-primary)] hover:underline"
                         >
                           {h.number}

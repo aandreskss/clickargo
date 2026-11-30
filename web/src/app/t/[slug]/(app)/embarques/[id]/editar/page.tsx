@@ -8,6 +8,7 @@ import { TERMINAL_STAGES, type StageKey } from "@/lib/stage-rules";
 import { updateShipment } from "@/app/actions/shipments";
 import { PortSelect } from "@/components/port-select";
 import { ContainerEditor } from "@/components/container-editor";
+import { tenantBase } from "@/lib/tenant-url";
 
 export default async function EditarEmbarque({
   params,
@@ -23,6 +24,7 @@ export default async function EditarEmbarque({
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
+  const base = await tenantBase();
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
 
@@ -91,7 +93,7 @@ export default async function EditarEmbarque({
             {ship.number} · {stageLabel}
           </h1>
         </div>
-        <Link href={`/embarques/${id}`}>
+        <Link href={`${base}/embarques/${id}`}>
           <Button variant="ghost" type="button">← Volver a la ficha</Button>
         </Link>
       </div>
@@ -211,7 +213,7 @@ export default async function EditarEmbarque({
         </Card>
 
         <div className="flex justify-end gap-3">
-          <Link href={`/embarques/${id}`}>
+          <Link href={`${base}/embarques/${id}`}>
             <Button type="button" variant="ghost">Cancelar</Button>
           </Link>
           <Button type="submit">Guardar cambios</Button>

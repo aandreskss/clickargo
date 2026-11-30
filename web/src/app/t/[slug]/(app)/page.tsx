@@ -4,9 +4,11 @@ import { STAGE_LABELS, STAGE_BADGE_COLORS, type BadgeColor } from "@/lib/field-p
 import { createClient } from "@/lib/supabase/server";
 import { acceptSuggestion, dismissSuggestion } from "@/app/actions/masters";
 import { calcStay } from "@/lib/storage-math";
+import { tenantBase } from "@/lib/tenant-url";
 
 export default async function Inicio() {
   const supabase = await createClient();
+  const base = await tenantBase();
 
   const today       = new Date().toISOString().split("T")[0];
   const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
@@ -141,7 +143,7 @@ export default async function Inicio() {
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {etaVencidos!.map((r) => (
-                  <Link key={r.id} href={`/embarques/${r.id}`}>
+                  <Link key={r.id} href={`${base}/embarques/${r.id}`}>
                     <Card className="cursor-pointer transition hover:border-[var(--color-primary)]">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -170,7 +172,7 @@ export default async function Inicio() {
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {detenidos!.map((r) => (
-                  <Link key={r.id} href={`/embarques/${r.id}`}>
+                  <Link key={r.id} href={`${base}/embarques/${r.id}`}>
                     <Card className="cursor-pointer transition hover:border-[var(--color-primary)]">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -199,7 +201,7 @@ export default async function Inicio() {
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {sinRespuesta!.map((r) => (
-                  <Link key={r.id} href={`/cotizaciones/${r.id}`}>
+                  <Link key={r.id} href={`${base}/cotizaciones/${r.id}`}>
                     <Card className="cursor-pointer transition hover:border-[var(--color-primary)]">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -226,7 +228,7 @@ export default async function Inicio() {
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {borradores!.map((r) => (
-                  <Link key={r.id} href={`/embarques/${r.id}/paso/2`}>
+                  <Link key={r.id} href={`${base}/embarques/${r.id}/paso/2`}>
                     <Card className="cursor-pointer transition hover:border-[var(--color-primary)]">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -253,7 +255,7 @@ export default async function Inicio() {
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {almacenajeConUrgencia.map((s) => (
-                  <Link key={s.id} href={`/embarques/${s.shipment_id}?tab=almacenaje`}>
+                  <Link key={s.id} href={`${base}/embarques/${s.shipment_id}?tab=almacenaje`}>
                     <Card className="cursor-pointer transition hover:border-[var(--color-primary)]">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -286,7 +288,7 @@ export default async function Inicio() {
                 {almacenajeSinCargo!.map((s) => {
                   const shipment = (s.shipment as unknown) as { number: string; account_id: string } | null;
                   return (
-                    <Link key={s.id} href={`/embarques/${s.shipment_id}?tab=almacenaje`}>
+                    <Link key={s.id} href={`${base}/embarques/${s.shipment_id}?tab=almacenaje`}>
                       <Card className="cursor-pointer transition hover:border-[var(--color-primary)]">
                         <div className="flex items-start justify-between gap-2">
                           <div>

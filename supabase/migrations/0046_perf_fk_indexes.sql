@@ -84,7 +84,7 @@ CREATE INDEX IF NOT EXISTS pil_shipment_idx
 -- account_id: se consulta para notificaciones pendientes de un cliente
 CREATE INDEX IF NOT EXISTS nq_account_idx
   ON public.notification_queue (tenant_id, account_id)
-  WHERE processed_at IS NULL;
+  WHERE sent_at IS NULL;
 
 -- ── outbound_emails ───────────────────────────────────────────────────────────
 

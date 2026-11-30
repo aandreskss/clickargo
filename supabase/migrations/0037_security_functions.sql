@@ -345,12 +345,12 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS documents_auto_approve ON public.documents;
+DROP TRIGGER IF EXISTS documents_auto_approve ON public.shipment_documents;
 CREATE TRIGGER documents_auto_approve
-  BEFORE INSERT ON public.documents
+  BEFORE INSERT ON public.shipment_documents
   FOR EACH ROW EXECUTE FUNCTION private.auto_approve_staff_documents();
 
 -- DELETE: solo owner/admin/manager pueden borrar documentos
-DROP POLICY IF EXISTS documents_delete ON public.documents;
-CREATE POLICY documents_delete ON public.documents FOR DELETE TO authenticated
+DROP POLICY IF EXISTS documents_delete ON public.shipment_documents;
+CREATE POLICY documents_delete ON public.shipment_documents FOR DELETE TO authenticated
   USING (private.has_role(tenant_id, ARRAY['owner','admin','manager']::public.tenant_role[]));

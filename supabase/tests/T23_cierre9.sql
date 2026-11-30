@@ -253,8 +253,8 @@ BEGIN
   VALUES (tid_b, uid_b, 'operator')
   ON CONFLICT DO NOTHING;
 
-  INSERT INTO public.import_batches (tenant_id, source_name, row_count, created_by)
-  VALUES (tid_a, 'linbis_test.csv', 5, uid_b)
+  INSERT INTO public.import_batches (tenant_id, source, entity, file_name, row_count, created_by)
+  VALUES (tid_a, 'linbis_csv', 'accounts', 'linbis_test.csv', 5, uid_b)
   RETURNING id INTO bid_a;
 
   PERFORM set_config('test.batch_id_a', bid_a::text, true);

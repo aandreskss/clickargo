@@ -7,6 +7,7 @@ import { tenantFromHost } from "@/lib/tenant";
 import { packFor } from "@/lib/field-packs";
 import { AccountSchema } from "@/lib/schemas/account.schema";
 import { errUrl, okUrl, type MsgKey } from "@/lib/messages";
+import { tenantBase } from "@/lib/tenant-url";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -77,39 +78,42 @@ async function parse(formData: FormData, back: string) {
 }
 
 export async function createAccount(formData: FormData) {
-  const { supabase, tenantId, row } = await parse(formData, "/clientes/nuevo");
+  const base = await tenantBase();
+  const { supabase, tenantId, row } = await parse(formData, `${base}/clientes/nuevo`);
   const { error } = await supabase.from("accounts").insert({ ...row, tenant_id: tenantId });
   if (error) {
     const key: MsgKey = /row-level security/i.test(error.message) ? "sin_permiso_crear" : "error_generico";
-    redirect(errUrl("/clientes/nuevo", key));
+    redirect(errUrl(`${base}/clientes/nuevo`, key));
   }
-  revalidatePath("/clientes");
-  redirect(okUrl("/clientes", "cuenta_guardada"));
+  revalidatePath(`${base}/clientes`);
+  redirect(okUrl(`${base}/clientes`, "cuenta_guardada"));
 }
 
 export async function updateAccount(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl("/clientes", "id_invalido"));
-  const { supabase, row } = await parse(formData, `/clientes/${id}`);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl(`${base}/clientes`, "id_invalido"));
+  const { supabase, row } = await parse(formData, `${base}/clientes/${id}`);
   const { data, error } = await supabase.from("accounts").update(row).eq("id", id).select("id");
-  if (error || !data?.length) redirect(errUrl(`/clientes/${id}`, "sin_permiso_editar"));
-  revalidatePath("/clientes");
-  redirect(okUrl("/clientes", "cuenta_actualizada"));
+  if (error || !data?.length) redirect(errUrl(`${base}/clientes/${id}`, "sin_permiso_editar"));
+  revalidatePath(`${base}/clientes`);
+  redirect(okUrl(`${base}/clientes`, "cuenta_actualizada"));
 }
 
 export async function deleteAccount(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl("/clientes", "id_invalido"));
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl(`${base}/clientes`, "id_invalido"));
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
   if (tenant.status === "suspended") {
-    redirect(errUrl(`/clientes/${id}`, "empresa_suspendida"));
+    redirect(errUrl(`${base}/clientes/${id}`, "empresa_suspendida"));
   }
   const supabase = await createClient();
   const { data, error } = await supabase.from("accounts").delete().eq("id", id).select("name");
   if (error || !data?.length) {
-    redirect(errUrl(`/clientes/${id}`, "sin_permiso_eliminar"));
+    redirect(errUrl(`${base}/clientes/${id}`, "sin_permiso_eliminar"));
   }
-  revalidatePath("/clientes");
-  redirect(okUrl("/clientes", "cuenta_eliminada"));
+  revalidatePath(`${base}/clientes`);
+  redirect(okUrl(`${base}/clientes`, "cuenta_eliminada"));
 }

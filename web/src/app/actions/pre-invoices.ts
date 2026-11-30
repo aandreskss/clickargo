@@ -14,32 +14,34 @@ import { encrypt, maskSecret } from "@/lib/erp/crypto";
 import { getErpExporter, type ErpProvider } from "@/lib/erp/index";
 import type { PreInvoiceExport } from "@/lib/erp/exporter";
 import { env } from "@/lib/env";
+import { tenantBase } from "@/lib/tenant-url";
 
 const str    = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 // ── Crear prefactura ──────────────────────────────────────────────────────────
 export async function createPreInvoice(formData: FormData) {
+  const base = await tenantBase();
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
-  if (tenant.status === "suspended") redirect(errUrl("/prefacturas", "empresa_suspendida"));
+  if (tenant.status === "suspended") redirect(errUrl(`${base}/prefacturas`, "empresa_suspendida"));
 
   const result = CreatePreInvoiceSchema.safeParse({
     charge_ids:    str(formData, "charge_ids"),
     notes:         str(formData, "notes") || undefined,
     exchange_rate: str(formData, "exchange_rate") || undefined,
   });
-  if (!result.success) redirect(errUrl("/prefacturas", "error_generico"));
+  if (!result.success) redirect(errUrl(`${base}/prefacturas`, "error_generico"));
 
   let chargeIds: string[];
   try {
     const parsed = JSON.parse(result.data.charge_ids) as unknown;
     if (!Array.isArray(parsed) || parsed.length === 0) {
-      redirect(errUrl("/prefacturas", "cargos_obligatorios"));
+      redirect(errUrl(`${base}/prefacturas`, "cargos_obligatorios"));
     }
     chargeIds = parsed as string[];
   } catch {
-    redirect(errUrl("/prefacturas", "error_generico"));
+    redirect(errUrl(`${base}/prefacturas`, "error_generico"));
   }
 
   const supabase = await createClient();
@@ -56,18 +58,19 @@ export async function createPreInvoice(formData: FormData) {
     if (/cargos_obligatorios/i.test(error.message))        key = "cargos_obligatorios";
     else if (/cargo_bloqueado/i.test(error.message))       key = "cargo_bloqueado_prefactura";
     else if (/forbidden/i.test(error.message))             key = "sin_permiso_crear";
-    redirect(errUrl("/prefacturas", key));
+    redirect(errUrl(`${base}/prefacturas`, key));
   }
 
   const newId = data as string;
-  revalidatePath("/prefacturas");
-  redirect(okUrl(`/prefacturas/${newId}`, "prefactura_creada"));
+  revalidatePath(`${base}/prefacturas`);
+  redirect(okUrl(`${base}/prefacturas/${newId}`, "prefactura_creada"));
 }
 
 // ── Anular prefactura ─────────────────────────────────────────────────────────
 export async function voidPreInvoice(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/prefacturas", "id_invalido"));
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/prefacturas`, "id_invalido"));
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -84,21 +87,22 @@ export async function voidPreInvoice(formData: FormData) {
     if (/prefactura_no_editable/i.test(error.message))  key = "prefactura_ya_facturada";
     else if (/prefactura_ya_anulada/i.test(error.message)) key = "prefactura_ya_anulada";
     else if (/forbidden/i.test(error.message))           key = "sin_permiso_editar";
-    redirect(errUrl(`/prefacturas/${id}`, key));
+    redirect(errUrl(`${base}/prefacturas/${id}`, key));
   }
 
-  revalidatePath("/prefacturas");
-  revalidatePath(`/prefacturas/${id}`);
-  redirect(okUrl("/prefacturas", "prefactura_anulada"));
+  revalidatePath(`${base}/prefacturas`);
+  revalidatePath(`${base}/prefacturas/${id}`);
+  redirect(okUrl(`${base}/prefacturas`, "prefactura_anulada"));
 }
 
 // ── Registrar número de factura ERP ──────────────────────────────────────────
 export async function markInvoiced(formData: FormData) {
+  const base = await tenantBase();
   const result = MarkInvoicedSchema.safeParse({
     id:               str(formData, "id"),
     erp_document_ref: str(formData, "erp_document_ref"),
   });
-  if (!result.success) redirect(errUrl("/prefacturas", "error_generico"));
+  if (!result.success) redirect(errUrl(`${base}/prefacturas`, "error_generico"));
 
   const { id, erp_document_ref } = result.data;
   const tenant = await tenantFromHost();
@@ -111,23 +115,24 @@ export async function markInvoiced(formData: FormData) {
     .update({ erp_document_ref, status: "invoiced" })
     .eq("id", id);
 
-  if (error) redirect(errUrl(`/prefacturas/${id}`, "error_generico"));
+  if (error) redirect(errUrl(`${base}/prefacturas/${id}`, "error_generico"));
 
-  revalidatePath("/prefacturas");
-  revalidatePath(`/prefacturas/${id}`);
-  redirect(okUrl(`/prefacturas/${id}`, "factura_registrada"));
+  revalidatePath(`${base}/prefacturas`);
+  revalidatePath(`${base}/prefacturas/${id}`);
+  redirect(okUrl(`${base}/prefacturas/${id}`, "factura_registrada"));
 }
 
 // ── Enviar al ERP ─────────────────────────────────────────────────────────────
 export async function sendToErp(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/prefacturas", "id_invalido"));
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/prefacturas`, "id_invalido"));
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
 
   const provider = (env.ERP_PROVIDER ?? "none") as ErpProvider;
-  if (provider === "none") redirect(errUrl(`/prefacturas/${id}`, "erp_no_configurado"));
+  if (provider === "none") redirect(errUrl(`${base}/prefacturas/${id}`, "erp_no_configurado"));
 
   const supabase = await createClient();
 
@@ -150,9 +155,9 @@ export async function sendToErp(formData: FormData) {
       .maybeSingle(),
   ]);
 
-  if (!pi) redirect(errUrl("/prefacturas", "prefactura_no_encontrada"));
-  if (pi.status === "invoiced") redirect(errUrl(`/prefacturas/${id}`, "prefactura_ya_facturada"));
-  if (pi.status === "void")     redirect(errUrl(`/prefacturas/${id}`, "prefactura_ya_anulada"));
+  if (!pi) redirect(errUrl(`${base}/prefacturas`, "prefactura_no_encontrada"));
+  if (pi.status === "invoiced") redirect(errUrl(`${base}/prefacturas/${id}`, "prefactura_ya_facturada"));
+  if (pi.status === "void")     redirect(errUrl(`${base}/prefacturas/${id}`, "prefactura_ya_anulada"));
 
   // Cargar nombre del cliente
   const { data: acc } = await supabase
@@ -203,7 +208,7 @@ export async function sendToErp(formData: FormData) {
     }
   } catch (err) {
     console.error("[sendToErp] error:", err);
-    redirect(errUrl(`/prefacturas/${id}`, "error_erp"));
+    redirect(errUrl(`${base}/prefacturas/${id}`, "error_erp"));
   }
 
   // Marcar como enviada
@@ -212,18 +217,19 @@ export async function sendToErp(formData: FormData) {
     .update({ status: "sent_to_erp", erp_provider: provider, erp_document_ref: ref!, sent_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (upErr) redirect(errUrl(`/prefacturas/${id}`, "error_generico"));
+  if (upErr) redirect(errUrl(`${base}/prefacturas/${id}`, "error_generico"));
 
-  revalidatePath("/prefacturas");
-  revalidatePath(`/prefacturas/${id}`);
-  redirect(okUrl(`/prefacturas/${id}`, "prefactura_enviada"));
+  revalidatePath(`${base}/prefacturas`);
+  revalidatePath(`${base}/prefacturas/${id}`);
+  redirect(okUrl(`${base}/prefacturas/${id}`, "prefactura_enviada"));
 }
 
 // ── Guardar credenciales ERP ──────────────────────────────────────────────────
 export async function saveCredentials(formData: FormData) {
+  const base = await tenantBase();
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
-  const back = "/ajustes";
+  const back = `${base}/ajustes`;
 
   const result = SaveCredentialsSchema.safeParse({
     provider: str(formData, "provider"),
@@ -257,6 +263,6 @@ export async function saveCredentials(formData: FormData) {
 
   if (error) redirect(errUrl(back, "error_generico"));
 
-  revalidatePath("/ajustes");
+  revalidatePath(`${base}/ajustes`);
   redirect(okUrl(back, "credenciales_erp_guardadas"));
 }

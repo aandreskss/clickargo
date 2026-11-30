@@ -14,13 +14,15 @@ import {
 } from "@/lib/schemas/master.schema";
 import { getTrackingProvider } from "@/lib/tracking";
 import { errUrl, okUrl, type MsgKey } from "@/lib/messages";
+import { tenantBase } from "@/lib/tenant-url";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 // ── Crear master ──────────────────────────────────────────────────────────────
 export async function createMaster(formData: FormData) {
-  const back = "/masters/nuevo";
+  const base = await tenantBase();
+  const back = `${base}/masters/nuevo`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -105,15 +107,16 @@ export async function createMaster(formData: FormData) {
     }
   }
 
-  revalidatePath("/masters");
-  redirect(okUrl(`/masters/${master.id}`, "master_guardado"));
+  revalidatePath(`${base}/masters`);
+  redirect(okUrl(`${base}/masters/${master.id}`, "master_guardado"));
 }
 
 // ── Actualizar master ─────────────────────────────────────────────────────────
 export async function updateMaster(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/masters", "id_invalido"));
-  const back = `/masters/${id}/editar`;
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/masters`, "id_invalido"));
+  const back = `${base}/masters/${id}/editar`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -212,19 +215,20 @@ export async function updateMaster(formData: FormData) {
     }
   }
 
-  revalidatePath("/masters");
-  revalidatePath(`/masters/${id}`);
-  redirect(okUrl(`/masters/${id}`, "master_actualizado"));
+  revalidatePath(`${base}/masters`);
+  revalidatePath(`${base}/masters/${id}`);
+  redirect(okUrl(`${base}/masters/${id}`, "master_actualizado"));
 }
 
 // ── Vincular embarque a master ────────────────────────────────────────────────
 export async function linkShipment(formData: FormData) {
+  const base = await tenantBase();
   const masterId   = str(formData, "master_id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(masterId) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl(`/masters/${masterId}?tab=houses`, "id_invalido"));
+    redirect(errUrl(`${base}/masters/${masterId}?tab=houses`, "id_invalido"));
   }
-  const back = `/masters/${masterId}?tab=houses`;
+  const back = `${base}/masters/${masterId}?tab=houses`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -247,19 +251,20 @@ export async function linkShipment(formData: FormData) {
     redirect(errUrl(back, key));
   }
 
-  revalidatePath(`/masters/${masterId}`);
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/masters/${masterId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "house_vinculado"));
 }
 
 // ── Desvincular embarque de master ────────────────────────────────────────────
 export async function unlinkShipment(formData: FormData) {
+  const base = await tenantBase();
   const masterId   = str(formData, "master_id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(masterId) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl(`/masters/${masterId}?tab=houses`, "id_invalido"));
+    redirect(errUrl(`${base}/masters/${masterId}?tab=houses`, "id_invalido"));
   }
-  const back = `/masters/${masterId}?tab=houses`;
+  const back = `${base}/masters/${masterId}?tab=houses`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -276,19 +281,20 @@ export async function unlinkShipment(formData: FormData) {
 
   if (error) redirect(errUrl(back, "error_generico"));
 
-  revalidatePath(`/masters/${masterId}`);
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/masters/${masterId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "house_desvinculado"));
 }
 
 // ── Vincular embarque desde la ficha del embarque ─────────────────────────────
 export async function assignMasterToShipment(formData: FormData) {
+  const base = await tenantBase();
   const masterId   = str(formData, "master_id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(masterId) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl(`/embarques/${shipmentId}?tab=tracking`, "id_invalido"));
+    redirect(errUrl(`${base}/embarques/${shipmentId}?tab=tracking`, "id_invalido"));
   }
-  const back = `/embarques/${shipmentId}?tab=tracking`;
+  const back = `${base}/embarques/${shipmentId}?tab=tracking`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -310,15 +316,16 @@ export async function assignMasterToShipment(formData: FormData) {
     redirect(errUrl(back, key));
   }
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "house_vinculado"));
 }
 
 // ── Agregar evento de tracking manual ────────────────────────────────────────
 export async function addManualTrackingEvent(formData: FormData) {
+  const base = await tenantBase();
   const masterId = str(formData, "master_id");
-  if (!UUID_RE.test(masterId)) redirect(errUrl("/masters", "id_invalido"));
-  const back = `/masters/${masterId}?tab=tracking`;
+  if (!UUID_RE.test(masterId)) redirect(errUrl(`${base}/masters`, "id_invalido"));
+  const back = `${base}/masters/${masterId}?tab=tracking`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -349,12 +356,13 @@ export async function addManualTrackingEvent(formData: FormData) {
 
   if (error) redirect(errUrl(back, "error_generico"));
 
-  revalidatePath(`/masters/${masterId}`);
+  revalidatePath(`${base}/masters/${masterId}`);
   redirect(okUrl(back, "tracking_evento_registrado"));
 }
 
 // ── Aceptar sugerencia de tracking ───────────────────────────────────────────
 export async function acceptSuggestion(formData: FormData) {
+  const base = await tenantBase();
   const masterId = str(formData, "master_id");
   if (!UUID_RE.test(masterId)) redirect(errUrl("/", "id_invalido"));
 
@@ -365,7 +373,7 @@ export async function acceptSuggestion(formData: FormData) {
   if (!tenant) redirect("/");
   if (tenant.status === "suspended") redirect(errUrl("/", "empresa_suspendida"));
 
-  const back = str(formData, "back") || `/masters/${masterId}?tab=tracking`;
+  const back = str(formData, "back") || `${base}/masters/${masterId}?tab=tracking`;
   const supabase = await createClient();
   const { error } = await supabase.rpc("accept_tracking_suggestion", {
     _tenant:    tenant.id,
@@ -375,12 +383,13 @@ export async function acceptSuggestion(formData: FormData) {
   if (error) redirect(errUrl(back, "error_generico"));
 
   revalidatePath("/");
-  revalidatePath(`/masters/${masterId}`);
+  revalidatePath(`${base}/masters/${masterId}`);
   redirect(okUrl(back, "sugerencia_aceptada"));
 }
 
 // ── Descartar sugerencia de tracking ─────────────────────────────────────────
 export async function dismissSuggestion(formData: FormData) {
+  const base = await tenantBase();
   const masterId = str(formData, "master_id");
   if (!UUID_RE.test(masterId)) redirect(errUrl("/", "id_invalido"));
 
@@ -391,7 +400,7 @@ export async function dismissSuggestion(formData: FormData) {
   if (!tenant) redirect("/");
   if (tenant.status === "suspended") redirect(errUrl("/", "empresa_suspendida"));
 
-  const back = str(formData, "back") || `/masters/${masterId}?tab=tracking`;
+  const back = str(formData, "back") || `${base}/masters/${masterId}?tab=tracking`;
   const supabase = await createClient();
   const { error } = await supabase.rpc("dismiss_tracking_suggestion", {
     _tenant:    tenant.id,
@@ -401,6 +410,6 @@ export async function dismissSuggestion(formData: FormData) {
   if (error) redirect(errUrl(back, "error_generico"));
 
   revalidatePath("/");
-  revalidatePath(`/masters/${masterId}`);
+  revalidatePath(`${base}/masters/${masterId}`);
   redirect(okUrl(back, "sugerencia_descartada"));
 }

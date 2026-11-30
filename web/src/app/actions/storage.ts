@@ -12,6 +12,7 @@ import {
 } from "@/lib/schemas/storage.schema";
 import { calcStay, calcStayCost, type BillingUnit } from "@/lib/storage-math";
 import { errUrl, okUrl, type MsgKey } from "@/lib/messages";
+import { tenantBase } from "@/lib/tenant-url";
 
 const str    = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -22,9 +23,10 @@ function rls(msg: string): MsgKey {
 
 // ── Registrar entrada ─────────────────────────────────────────────────────────
 export async function createStorageStay(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  if (!UUID_RE.test(shipmentId)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${shipmentId}?tab=almacenaje`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${shipmentId}?tab=almacenaje`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -88,18 +90,19 @@ export async function createStorageStay(formData: FormData) {
     }
   }
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "entrada_registrada"));
 }
 
 // ── Registrar salida ──────────────────────────────────────────────────────────
 export async function releaseStorageStay(formData: FormData) {
+  const base = await tenantBase();
   const id         = str(formData, "id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(id) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl("/embarques", "id_invalido"));
+    redirect(errUrl(`${base}/embarques`, "id_invalido"));
   }
-  const back = `/embarques/${shipmentId}?tab=almacenaje`;
+  const back = `${base}/embarques/${shipmentId}?tab=almacenaje`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -130,20 +133,21 @@ export async function releaseStorageStay(formData: FormData) {
 
   if (error) redirect(errUrl(back, rls(error.message)));
 
-  revalidatePath(`/embarques/${shipmentId}`);
-  revalidatePath("/almacenaje");
+  revalidatePath(`${base}/embarques/${shipmentId}`);
+  revalidatePath(`${base}/almacenaje`);
   redirect(okUrl(back, "salida_registrada"));
 }
 
 // ── Crear cargo de almacenaje desde la estadía (idempotente) ─────────────────
 export async function createChargeFromStay(formData: FormData) {
+  const base = await tenantBase();
   const stayId     = str(formData, "stay_id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(stayId) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl("/embarques", "id_invalido"));
+    redirect(errUrl(`${base}/embarques`, "id_invalido"));
   }
-  const back    = `/embarques/${shipmentId}?tab=almacenaje`;
-  const backCargos = `/embarques/${shipmentId}?tab=cargos`;
+  const back    = `${base}/embarques/${shipmentId}?tab=almacenaje`;
+  const backCargos = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const result = CreateChargeFromStaySchema.safeParse({ stay_id: stayId, shipment_id: shipmentId });
   if (!result.success) redirect(errUrl(back, "error_generico"));
@@ -234,18 +238,19 @@ export async function createChargeFromStay(formData: FormData) {
     .update({ charge_id: charge.id })
     .eq("id", stayId);
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(backCargos, "cargo_almacenaje_creado"));
 }
 
 // ── Eliminar estadía ──────────────────────────────────────────────────────────
 export async function deleteStorageStay(formData: FormData) {
+  const base = await tenantBase();
   const id         = str(formData, "id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(id) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl("/embarques", "id_invalido"));
+    redirect(errUrl(`${base}/embarques`, "id_invalido"));
   }
-  const back = `/embarques/${shipmentId}?tab=almacenaje`;
+  const back = `${base}/embarques/${shipmentId}?tab=almacenaje`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -268,19 +273,20 @@ export async function deleteStorageStay(formData: FormData) {
 
   if (error) redirect(errUrl(back, rls(error.message)));
 
-  revalidatePath(`/embarques/${shipmentId}`);
-  revalidatePath("/almacenaje");
+  revalidatePath(`${base}/embarques/${shipmentId}`);
+  revalidatePath(`${base}/almacenaje`);
   redirect(okUrl(back, "almacenaje_eliminado"));
 }
 
 // ── Actualizar costo de estadía ───────────────────────────────────────────────
 export async function upsertStorageStayCost(formData: FormData) {
+  const base = await tenantBase();
   const stayId     = str(formData, "stay_id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(stayId) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl("/embarques", "id_invalido"));
+    redirect(errUrl(`${base}/embarques`, "id_invalido"));
   }
-  const back = `/embarques/${shipmentId}?tab=almacenaje`;
+  const back = `${base}/embarques/${shipmentId}?tab=almacenaje`;
 
   const result = UpsertStorageStayCostSchema.safeParse({
     stay_id:            stayId,
@@ -308,6 +314,6 @@ export async function upsertStorageStayCost(formData: FormData) {
 
   if (error) redirect(errUrl(back, rls(error.message)));
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "costo_guardado"));
 }

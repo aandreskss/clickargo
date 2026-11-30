@@ -29,6 +29,7 @@ import type { QuoteLineItem, QuoteTotals, ShipmentContainer, PreInvoiceLineItem,
               SalesSheetData, ShippingInstructionsData } from "@/lib/pdf/types";
 import { can }              from "@/lib/permissions";
 import type { Role }        from "@/lib/permissions";
+import { tenantBase }       from "@/lib/tenant-url";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -36,10 +37,11 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 // ── Subir documento de embarque ───────────────────────────────────────────────
 
 export async function uploadShipmentDocument(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
   const kind       = str(formData, "kind") || "other";
   const title      = str(formData, "title");
-  const back       = `/embarques/${shipmentId}?tab=documentos`;
+  const back       = `${base}/embarques/${shipmentId}?tab=documentos`;
 
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
@@ -104,9 +106,10 @@ export async function uploadShipmentDocument(formData: FormData) {
 // ── Eliminar documento de embarque ────────────────────────────────────────────
 
 export async function deleteShipmentDocument(formData: FormData) {
+  const base = await tenantBase();
   const docId      = str(formData, "id");
   const shipmentId = str(formData, "shipment_id");
-  const back       = `/embarques/${shipmentId}?tab=documentos`;
+  const back       = `${base}/embarques/${shipmentId}?tab=documentos`;
 
   if (!UUID_RE.test(docId) || !UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
@@ -143,11 +146,12 @@ export async function deleteShipmentDocument(formData: FormData) {
 // ── Enviar cotización por correo ───────────────────────────────────────────────
 
 export async function sendQuotePdf(formData: FormData) {
+  const base = await tenantBase();
   const quoteId = str(formData, "document_id");
   const to      = str(formData, "to_email");
   const subject = str(formData, "subject");
   const body    = str(formData, "body");
-  const back    = `/cotizaciones/${quoteId}`;
+  const back    = `${base}/cotizaciones/${quoteId}`;
 
   if (!UUID_RE.test(quoteId)) redirect(errUrl(back, "id_invalido"));
 
@@ -224,11 +228,12 @@ export async function sendQuotePdf(formData: FormData) {
 // ── Enviar aviso de llegada por correo ────────────────────────────────────────
 
 export async function sendArrivalNoticePdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "document_id");
   const to         = str(formData, "to_email");
   const subject    = str(formData, "subject");
   const body       = str(formData, "body");
-  const back       = `/embarques/${shipmentId}`;
+  const back       = `${base}/embarques/${shipmentId}`;
 
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
@@ -313,11 +318,12 @@ export async function sendArrivalNoticePdf(formData: FormData) {
 const PREINVOICE_EMAIL_ROLES = ["owner", "admin", "finance", "manager"];
 
 export async function sendPreInvoicePdf(formData: FormData) {
+  const base = await tenantBase();
   const piId   = str(formData, "document_id");
   const to     = str(formData, "to_email");
   const subject = str(formData, "subject");
   const body   = str(formData, "body");
-  const back   = `/prefacturas/${piId}`;
+  const back   = `${base}/prefacturas/${piId}`;
 
   if (!UUID_RE.test(piId)) redirect(errUrl(back, "id_invalido"));
 
@@ -394,10 +400,11 @@ export async function sendPreInvoicePdf(formData: FormData) {
 // ── Actualizar visibilidad de documento para el portal ───────────────────────
 
 export async function toggleDocumentVisibility(formData: FormData) {
+  const base = await tenantBase();
   const docId      = str(formData, "id");
   const shipmentId = str(formData, "shipment_id");
   const visible    = formData.get("visible") === "true";
-  const back       = `/embarques/${shipmentId}?tab=documentos`;
+  const back       = `${base}/embarques/${shipmentId}?tab=documentos`;
 
   if (!UUID_RE.test(docId) || !UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
@@ -438,7 +445,8 @@ const TemplateConfigSchema = z.object({
 });
 
 export async function updateDocumentTemplate(formData: FormData) {
-  const back = "/ajustes/plantillas";
+  const base = await tenantBase();
+  const back = `${base}/ajustes/plantillas`;
 
   const parsed = TemplateConfigSchema.safeParse({
     id:            str(formData, "id"),
@@ -546,8 +554,9 @@ async function authForPdf(shipmentId: string) {
 // ── Generar BL ────────────────────────────────────────────────────────────
 
 export async function generateBlPdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  const back = `/embarques/${shipmentId}?tab=documentos`;
+  const back = `${base}/embarques/${shipmentId}?tab=documentos`;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
   const auth = await authForPdf(shipmentId);
@@ -621,8 +630,9 @@ export async function generateBlPdf(formData: FormData) {
 // ── Generar HBL ───────────────────────────────────────────────────────────
 
 export async function generateHblPdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  const back = `/embarques/${shipmentId}?tab=documentos`;
+  const back = `${base}/embarques/${shipmentId}?tab=documentos`;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
   const auth = await authForPdf(shipmentId);
@@ -696,8 +706,9 @@ export async function generateHblPdf(formData: FormData) {
 // ── Generar AWB ───────────────────────────────────────────────────────────
 
 export async function generateAwbPdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  const back = `/embarques/${shipmentId}?tab=documentos`;
+  const back = `${base}/embarques/${shipmentId}?tab=documentos`;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
   const auth = await authForPdf(shipmentId);
@@ -763,8 +774,9 @@ export async function generateAwbPdf(formData: FormData) {
 // ── Generar HAWB ──────────────────────────────────────────────────────────
 
 export async function generateHawbPdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  const back = `/embarques/${shipmentId}?tab=documentos`;
+  const back = `${base}/embarques/${shipmentId}?tab=documentos`;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
   const auth = await authForPdf(shipmentId);
@@ -825,8 +837,9 @@ export async function generateHawbPdf(formData: FormData) {
 // ── Generar Solicitud de Booking ──────────────────────────────────────────
 
 export async function generateBookingRequestPdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  const back = `/embarques/${shipmentId}?tab=documentos`;
+  const back = `${base}/embarques/${shipmentId}?tab=documentos`;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
   const auth = await authForPdf(shipmentId);
@@ -890,8 +903,9 @@ export async function generateBookingRequestPdf(formData: FormData) {
 // ── Generar Confirmación de Booking ──────────────────────────────────────
 
 export async function generateBookingConfirmationPdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  const back = `/embarques/${shipmentId}?tab=documentos`;
+  const back = `${base}/embarques/${shipmentId}?tab=documentos`;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
   const auth = await authForPdf(shipmentId);
@@ -952,8 +966,9 @@ export async function generateBookingConfirmationPdf(formData: FormData) {
 // ── Generar Sales Sheet ───────────────────────────────────────────────────
 
 export async function generateSalesSheetPdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  const back = `/embarques/${shipmentId}?tab=documentos`;
+  const back = `${base}/embarques/${shipmentId}?tab=documentos`;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
   const auth = await authForPdf(shipmentId);
@@ -1030,8 +1045,9 @@ export async function generateSalesSheetPdf(formData: FormData) {
 // ── Generar Instrucciones de Embarque ─────────────────────────────────────
 
 export async function generateShippingInstructionsPdf(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  const back = `/embarques/${shipmentId}?tab=documentos`;
+  const back = `${base}/embarques/${shipmentId}?tab=documentos`;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(back, "id_invalido"));
 
   const auth = await authForPdf(shipmentId);

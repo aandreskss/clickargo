@@ -11,15 +11,17 @@ import {
   CreateExchangeRateSchema,
 } from "@/lib/schemas/charge.schema";
 import { errUrl, okUrl, type MsgKey } from "@/lib/messages";
+import { tenantBase } from "@/lib/tenant-url";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 // ── Crear cargo de venta ───────────────────────────────────────────────────────
 export async function createCharge(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  if (!UUID_RE.test(shipmentId)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${shipmentId}?tab=cargos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -71,18 +73,19 @@ export async function createCharge(formData: FormData) {
     redirect(errUrl(back, key));
   }
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "cargo_de_embarque_guardado"));
 }
 
 // ── Actualizar cargo de venta ──────────────────────────────────────────────────
 export async function updateCharge(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(id) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl("/embarques", "id_invalido"));
+    redirect(errUrl(`${base}/embarques`, "id_invalido"));
   }
-  const back = `/embarques/${shipmentId}?tab=cargos`;
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -145,18 +148,19 @@ export async function updateCharge(formData: FormData) {
     redirect(errUrl(back, key));
   }
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "cargo_de_embarque_actualizado"));
 }
 
 // ── Eliminar cargo de venta ───────────────────────────────────────────────────
 export async function deleteCharge(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(id) || !UUID_RE.test(shipmentId)) {
-    redirect(errUrl("/embarques", "id_invalido"));
+    redirect(errUrl(`${base}/embarques`, "id_invalido"));
   }
-  const back = `/embarques/${shipmentId}?tab=cargos`;
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -184,15 +188,16 @@ export async function deleteCharge(formData: FormData) {
     redirect(errUrl(back, key));
   }
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "cargo_de_embarque_eliminado"));
 }
 
 // ── Importar cargos desde cotización vinculada ────────────────────────────────
 export async function importFromQuote(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  if (!UUID_RE.test(shipmentId)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${shipmentId}?tab=cargos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -246,15 +251,16 @@ export async function importFromQuote(formData: FormData) {
 
   if (error) redirect(errUrl(back, "error_generico"));
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "cargos_importados_cotizacion"));
 }
 
 // ── Upsert costo interno de un cargo ─────────────────────────────────────────
 export async function upsertChargeCost(formData: FormData) {
+  const base = await tenantBase();
   const shipmentId = str(formData, "shipment_id");
-  if (!UUID_RE.test(shipmentId)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${shipmentId}?tab=cargos`;
+  if (!UUID_RE.test(shipmentId)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -298,15 +304,16 @@ export async function upsertChargeCost(formData: FormData) {
     redirect(errUrl(back, key));
   }
 
-  revalidatePath(`/embarques/${shipmentId}`);
+  revalidatePath(`${base}/embarques/${shipmentId}`);
   redirect(okUrl(back, "costo_guardado"));
 }
 
 // ── Guardar tasa de cambio ────────────────────────────────────────────────────
 export async function createExchangeRate(formData: FormData) {
+  const base = await tenantBase();
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
-  const back = "/ajustes";
+  const back = `${base}/ajustes`;
 
   const result = CreateExchangeRateSchema.safeParse({
     effective_date: str(formData, "effective_date"),
@@ -325,6 +332,6 @@ export async function createExchangeRate(formData: FormData) {
 
   if (error) redirect(errUrl(back, "error_generico"));
 
-  revalidatePath("/ajustes");
+  revalidatePath(`${base}/ajustes`);
   redirect(okUrl(back, "tasa_guardada"));
 }

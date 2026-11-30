@@ -12,6 +12,7 @@ import {
   QuoteLineCostSchema,
 } from "@/lib/schemas/quote.schema";
 import { errUrl, okUrl, type MsgKey } from "@/lib/messages";
+import { tenantBase } from "@/lib/tenant-url";
 import { z } from "zod";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -82,7 +83,8 @@ async function insertCosts(
 }
 
 export async function createQuote(formData: FormData) {
-  const back = "/cotizaciones/nueva";
+  const base = await tenantBase();
+  const back = `${base}/cotizaciones/nueva`;
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
   if (tenant.status === "suspended") redirect(errUrl(back, "empresa_suspendida"));
@@ -180,14 +182,15 @@ export async function createQuote(formData: FormData) {
     await insertCosts(supabase, tenant.id, costs, insertedLines);
   }
 
-  revalidatePath("/cotizaciones");
-  redirect(okUrl("/cotizaciones", "cotizacion_guardada"));
+  revalidatePath(`${base}/cotizaciones`);
+  redirect(okUrl(`${base}/cotizaciones`, "cotizacion_guardada"));
 }
 
 export async function updateQuote(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl("/cotizaciones", "id_invalido"));
-  const back = `/cotizaciones/${id}/editar`;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
+  const back = `${base}/cotizaciones/${id}/editar`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -198,7 +201,7 @@ export async function updateQuote(formData: FormData) {
   const { data: existing } = await supabase
     .from("quotes").select("status").eq("id", id).maybeSingle();
   if (!existing || existing.status !== "draft") {
-    redirect(errUrl(`/cotizaciones/${id}`, "cotizacion_no_editable"));
+    redirect(errUrl(`${base}/cotizaciones/${id}`, "cotizacion_no_editable"));
   }
 
   const lines = parseLinesJson(str(formData, "lines"), back);
@@ -271,36 +274,37 @@ export async function updateQuote(formData: FormData) {
     await insertCosts(supabase, tenant.id, costs, newLines);
   }
 
-  revalidatePath("/cotizaciones");
-  revalidatePath(`/cotizaciones/${id}`);
-  redirect(okUrl(`/cotizaciones/${id}`, "cotizacion_actualizada"));
+  revalidatePath(`${base}/cotizaciones`);
+  revalidatePath(`${base}/cotizaciones/${id}`);
+  redirect(okUrl(`${base}/cotizaciones/${id}`, "cotizacion_actualizada"));
 }
 
 export async function changeQuoteStatus(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl("/cotizaciones", "id_invalido"));
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
-  if (tenant.status === "suspended") redirect(errUrl(`/cotizaciones/${id}`, "empresa_suspendida"));
+  if (tenant.status === "suspended") redirect(errUrl(`${base}/cotizaciones/${id}`, "empresa_suspendida"));
 
   const result = ChangeStatusSchema.safeParse({ id, status: str(formData, "status") });
-  if (!result.success) redirect(errUrl(`/cotizaciones/${id}`, "estado_invalido"));
+  if (!result.success) redirect(errUrl(`${base}/cotizaciones/${id}`, "estado_invalido"));
 
   const { status: newStatus } = result.data;
   const supabase = await createClient();
 
   const { data: existing } = await supabase
     .from("quotes").select("status").eq("id", id).maybeSingle();
-  if (!existing) redirect(errUrl("/cotizaciones", "id_invalido"));
+  if (!existing) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
 
   const allowed = VALID_TRANSITIONS[existing.status] ?? [];
   if (!allowed.includes(newStatus)) {
-    redirect(errUrl(`/cotizaciones/${id}`, "estado_invalido"));
+    redirect(errUrl(`${base}/cotizaciones/${id}`, "estado_invalido"));
   }
 
   const { error } = await supabase.from("quotes").update({ status: newStatus }).eq("id", id);
-  if (error) redirect(errUrl(`/cotizaciones/${id}`, "error_generico"));
+  if (error) redirect(errUrl(`${base}/cotizaciones/${id}`, "error_generico"));
 
   const okKeys: Record<string, MsgKey> = {
     sent:     "cotizacion_enviada",
@@ -309,18 +313,19 @@ export async function changeQuoteStatus(formData: FormData) {
     draft:    "cotizacion_actualizada",
     expired:  "cotizacion_actualizada",
   };
-  revalidatePath("/cotizaciones");
-  revalidatePath(`/cotizaciones/${id}`);
-  redirect(okUrl(`/cotizaciones/${id}`, okKeys[newStatus] ?? "cotizacion_actualizada"));
+  revalidatePath(`${base}/cotizaciones`);
+  revalidatePath(`${base}/cotizaciones/${id}`);
+  redirect(okUrl(`${base}/cotizaciones/${id}`, okKeys[newStatus] ?? "cotizacion_actualizada"));
 }
 
 export async function duplicateQuote(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl("/cotizaciones", "id_invalido"));
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
-  if (tenant.status === "suspended") redirect(errUrl("/cotizaciones", "empresa_suspendida"));
+  if (tenant.status === "suspended") redirect(errUrl(`${base}/cotizaciones`, "empresa_suspendida"));
 
   const supabase = await createClient();
 
@@ -329,7 +334,7 @@ export async function duplicateQuote(formData: FormData) {
     .select("account_id, service_type, origin, destination, currency, notes, valid_until")
     .eq("id", id)
     .maybeSingle();
-  if (!original) redirect(errUrl("/cotizaciones", "id_invalido"));
+  if (!original) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
 
   const { data: originalLines } = await supabase
     .from("quote_lines")
@@ -342,7 +347,7 @@ export async function duplicateQuote(formData: FormData) {
     _key:    "quotes",
     _prefix: "COT-",
   });
-  if (numErr || !number) redirect(errUrl("/cotizaciones", "error_generico"));
+  if (numErr || !number) redirect(errUrl(`${base}/cotizaciones`, "error_generico"));
 
   const { data: newQuote, error: qErr } = await supabase
     .from("quotes")
@@ -361,7 +366,7 @@ export async function duplicateQuote(formData: FormData) {
     .select("id")
     .single();
 
-  if (qErr || !newQuote) redirect(errUrl("/cotizaciones", "error_generico"));
+  if (qErr || !newQuote) redirect(errUrl(`${base}/cotizaciones`, "error_generico"));
 
   if (originalLines?.length) {
     await supabase.from("quote_lines").insert(
@@ -380,24 +385,25 @@ export async function duplicateQuote(formData: FormData) {
     );
   }
 
-  revalidatePath("/cotizaciones");
-  redirect(okUrl(`/cotizaciones/${newQuote.id}`, "cotizacion_duplicada"));
+  revalidatePath(`${base}/cotizaciones`);
+  redirect(okUrl(`${base}/cotizaciones/${newQuote.id}`, "cotizacion_duplicada"));
 }
 
 export async function deleteQuote(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl("/cotizaciones", "id_invalido"));
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
-  if (tenant.status === "suspended") redirect(errUrl("/cotizaciones", "empresa_suspendida"));
+  if (tenant.status === "suspended") redirect(errUrl(`${base}/cotizaciones`, "empresa_suspendida"));
 
   const supabase = await createClient();
   const { error } = await supabase.from("quotes").delete().eq("id", id);
   if (error) {
     const key: MsgKey = /row-level security/i.test(error.message) ? "sin_permiso_eliminar" : "error_generico";
-    redirect(errUrl("/cotizaciones", key));
+    redirect(errUrl(`${base}/cotizaciones`, key));
   }
-  revalidatePath("/cotizaciones");
-  redirect(okUrl("/cotizaciones", "cotizacion_eliminada"));
+  revalidatePath(`${base}/cotizaciones`);
+  redirect(okUrl(`${base}/cotizaciones`, "cotizacion_eliminada"));
 }

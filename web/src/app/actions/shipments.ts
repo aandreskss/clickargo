@@ -16,6 +16,7 @@ import {
 import { canAdvance, canRollback, isRollback, TERMINAL_STAGES } from "@/lib/stage-rules";
 import { serviceToModeDirection, serviceCounterKey } from "@/lib/field-packs";
 import { errUrl, okUrl, type MsgKey } from "@/lib/messages";
+import { tenantBase } from "@/lib/tenant-url";
 import { z } from "zod";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -40,7 +41,8 @@ const SERVICE_PREFIXES: Record<string, string> = {
 
 // ── Paso 1: Cliente y tipo de servicio ────────────────────────────────────────
 export async function createShipmentStep1(formData: FormData) {
-  const back = "/embarques/nuevo";
+  const base = await tenantBase();
+  const back = `${base}/embarques/nuevo`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -122,15 +124,16 @@ export async function createShipmentStep1(formData: FormData) {
     visible_to_customer: false,
   });
 
-  revalidatePath("/embarques");
-  redirect(`/embarques/${ship.id}/paso/2`);
+  revalidatePath(`${base}/embarques`);
+  redirect(`${base}/embarques/${ship.id}/paso/2`);
 }
 
 // ── Paso 2: Ruta, carga y contenedores ────────────────────────────────────────
 export async function updateShipmentStep2(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${id}/paso/2`;
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${id}/paso/2`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -162,9 +165,9 @@ export async function updateShipmentStep2(formData: FormData) {
     .eq("id", id)
     .maybeSingle();
 
-  if (!existing) redirect(errUrl("/embarques", "id_invalido"));
+  if (!existing) redirect(errUrl(`${base}/embarques`, "id_invalido"));
   if (TERMINAL_STAGES.has(existing.stage_key as never)) {
-    redirect(errUrl(`/embarques/${id}`, "embarque_no_editable"));
+    redirect(errUrl(`${base}/embarques/${id}`, "embarque_no_editable"));
   }
 
   const { error: upErr } = await supabase.from("shipments").update({
@@ -197,15 +200,16 @@ export async function updateShipmentStep2(formData: FormData) {
     );
   }
 
-  revalidatePath(`/embarques/${id}`);
-  redirect(`/embarques/${id}/paso/3`);
+  revalidatePath(`${base}/embarques/${id}`);
+  redirect(`${base}/embarques/${id}/paso/3`);
 }
 
 // ── Paso 3: Fechas y referencias ──────────────────────────────────────────────
 export async function updateShipmentStep3(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${id}/paso/3`;
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${id}/paso/3`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -233,9 +237,9 @@ export async function updateShipmentStep3(formData: FormData) {
 
   const { data: existing } = await supabase
     .from("shipments").select("stage_key").eq("id", id).maybeSingle();
-  if (!existing) redirect(errUrl("/embarques", "id_invalido"));
+  if (!existing) redirect(errUrl(`${base}/embarques`, "id_invalido"));
   if (TERMINAL_STAGES.has(existing.stage_key as never)) {
-    redirect(errUrl(`/embarques/${id}`, "embarque_no_editable"));
+    redirect(errUrl(`${base}/embarques/${id}`, "embarque_no_editable"));
   }
 
   const f = result.data;
@@ -256,16 +260,17 @@ export async function updateShipmentStep3(formData: FormData) {
 
   if (error) redirect(errUrl(back, "error_generico"));
 
-  revalidatePath("/embarques");
-  revalidatePath(`/embarques/${id}`);
-  redirect(okUrl(`/embarques/${id}`, "embarque_guardado"));
+  revalidatePath(`${base}/embarques`);
+  revalidatePath(`${base}/embarques/${id}`);
+  redirect(okUrl(`${base}/embarques/${id}`, "embarque_guardado"));
 }
 
 // ── Avanzar etapa ─────────────────────────────────────────────────────────────
 export async function advanceStage(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${id}`;
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${id}`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -291,7 +296,7 @@ export async function advanceStage(formData: FormData) {
     .eq("id", id)
     .maybeSingle();
 
-  if (!ship) redirect(errUrl("/embarques", "id_invalido"));
+  if (!ship) redirect(errUrl(`${base}/embarques`, "id_invalido"));
   if (TERMINAL_STAGES.has(ship.stage_key as never)) {
     redirect(errUrl(back, "embarque_no_editable"));
   }
@@ -357,16 +362,17 @@ export async function advanceStage(formData: FormData) {
     visible_to_customer: false,
   });
 
-  revalidatePath("/embarques");
+  revalidatePath(`${base}/embarques`);
   revalidatePath(back);
   redirect(okUrl(back, "embarque_avanzado"));
 }
 
 // ── Cancelar embarque ─────────────────────────────────────────────────────────
 export async function cancelShipment(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${id}`;
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${id}`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -382,7 +388,7 @@ export async function cancelShipment(formData: FormData) {
 
   const { data: ship } = await supabase
     .from("shipments").select("stage_key").eq("id", id).maybeSingle();
-  if (!ship) redirect(errUrl("/embarques", "id_invalido"));
+  if (!ship) redirect(errUrl(`${base}/embarques`, "id_invalido"));
   if (TERMINAL_STAGES.has(ship.stage_key as never)) {
     redirect(errUrl(back, "embarque_no_editable"));
   }
@@ -401,16 +407,17 @@ export async function cancelShipment(formData: FormData) {
     visible_to_customer: false,
   });
 
-  revalidatePath("/embarques");
+  revalidatePath(`${base}/embarques`);
   revalidatePath(back);
   redirect(okUrl(back, "embarque_cancelado"));
 }
 
 // ── Actualizar embarque completo (edición directa) ───────────────────────────
 export async function updateShipment(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${id}/editar`;
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${id}/editar`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -420,9 +427,9 @@ export async function updateShipment(formData: FormData) {
 
   const { data: existing } = await supabase
     .from("shipments").select("stage_key").eq("id", id).maybeSingle();
-  if (!existing) redirect(errUrl("/embarques", "id_invalido"));
+  if (!existing) redirect(errUrl(`${base}/embarques`, "id_invalido"));
   if (TERMINAL_STAGES.has(existing.stage_key as never)) {
-    redirect(errUrl(`/embarques/${id}`, "embarque_no_editable"));
+    redirect(errUrl(`${base}/embarques/${id}`, "embarque_no_editable"));
   }
 
   const containers = parseContainersJson(str(formData, "containers"));
@@ -500,16 +507,17 @@ export async function updateShipment(formData: FormData) {
     );
   }
 
-  revalidatePath("/embarques");
-  revalidatePath(`/embarques/${id}`);
-  redirect(okUrl(`/embarques/${id}`, "embarque_actualizado"));
+  revalidatePath(`${base}/embarques`);
+  revalidatePath(`${base}/embarques/${id}`);
+  redirect(okUrl(`${base}/embarques/${id}`, "embarque_actualizado"));
 }
 
 // ── Trámites: agente, BL, aduana y fechas operativas ─────────────────────────
 export async function updateShipmentDates(formData: FormData) {
+  const base = await tenantBase();
   const id = str(formData, "id");
-  if (!UUID_RE.test(id)) redirect(errUrl("/embarques", "id_invalido"));
-  const back = `/embarques/${id}?tab=tramites`;
+  if (!UUID_RE.test(id)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+  const back = `${base}/embarques/${id}?tab=tramites`;
 
   const tenant = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -518,9 +526,9 @@ export async function updateShipmentDates(formData: FormData) {
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from("shipments").select("stage_key").eq("id", id).maybeSingle();
-  if (!existing) redirect(errUrl("/embarques", "id_invalido"));
+  if (!existing) redirect(errUrl(`${base}/embarques`, "id_invalido"));
   if (TERMINAL_STAGES.has(existing.stage_key as never)) {
-    redirect(errUrl(`/embarques/${id}`, "embarque_no_editable"));
+    redirect(errUrl(`${base}/embarques/${id}`, "embarque_no_editable"));
   }
 
   const dateOrNull = (k: string): string | null => {
@@ -561,15 +569,16 @@ export async function updateShipmentDates(formData: FormData) {
 
   if (error) redirect(errUrl(back, "error_generico"));
 
-  revalidatePath(`/embarques/${id}`);
-  redirect(okUrl(`/embarques/${id}?tab=tramites`, "embarque_actualizado"));
+  revalidatePath(`${base}/embarques/${id}`);
+  redirect(okUrl(`${base}/embarques/${id}?tab=tramites`, "embarque_actualizado"));
 }
 
 // ── Convertir cotización en embarque ─────────────────────────────────────────
 export async function convertQuoteToShipment(formData: FormData) {
+  const base = await tenantBase();
   const quote_id = str(formData, "quote_id");
-  if (!UUID_RE.test(quote_id)) redirect(errUrl("/cotizaciones", "id_invalido"));
-  const back = `/cotizaciones/${quote_id}`;
+  if (!UUID_RE.test(quote_id)) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
+  const back = `${base}/cotizaciones/${quote_id}`;
 
   const result = ConvertQuoteSchema.safeParse({ quote_id });
   if (!result.success) redirect(errUrl(back, "cotizacion_no_convertible"));
@@ -588,8 +597,8 @@ export async function convertQuoteToShipment(formData: FormData) {
     redirect(errUrl(back, "cotizacion_no_convertible"));
   }
 
-  revalidatePath("/cotizaciones");
+  revalidatePath(`${base}/cotizaciones`);
   revalidatePath(back);
-  revalidatePath("/embarques");
-  redirect(`/embarques/${shipmentId}/paso/2`);
+  revalidatePath(`${base}/embarques`);
+  redirect(`${base}/embarques/${shipmentId}/paso/2`);
 }

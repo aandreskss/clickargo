@@ -11,8 +11,8 @@ import { validateRows } from "@/lib/import/validator";
 import { MappingSchema } from "@/lib/schemas/import.schema";
 import type { ImportEntity, MappedRow, ParsedRow } from "@/lib/import/types";
 import { handleActionError } from "@/lib/action-error";
+import { tenantBase } from "@/lib/tenant-url";
 
-const BASE = "/ajustes/importar";
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
@@ -46,6 +46,8 @@ async function insertRecord(
 // ── uploadCsv ─────────────────────────────────────────────────────────────────
 
 export async function uploadCsv(formData: FormData) {
+  const base = await tenantBase();
+  const BASE = `${base}/ajustes/importar`;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
 
@@ -120,6 +122,8 @@ export async function uploadCsv(formData: FormData) {
 // ── saveMapping ───────────────────────────────────────────────────────────────
 
 export async function saveMapping(formData: FormData) {
+  const base = await tenantBase();
+  const BASE = `${base}/ajustes/importar`;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
 
@@ -231,6 +235,8 @@ export async function previewImport(batchId: string, tenantId: string): Promise<
 // ── confirmImport ─────────────────────────────────────────────────────────────
 
 export async function confirmImport(formData: FormData) {
+  const base = await tenantBase();
+  const BASE = `${base}/ajustes/importar`;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
 
@@ -334,6 +340,8 @@ export async function confirmImport(formData: FormData) {
 // ── revertImport ──────────────────────────────────────────────────────────────
 
 export async function revertImport(formData: FormData) {
+  const tenantBasePrefix = await tenantBase();
+  const BASE = `${tenantBasePrefix}/ajustes/importar`;
   const supabase = await createClient();
   const tenant   = await tenantFromHost();
 

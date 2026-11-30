@@ -9,14 +9,14 @@ import {
   UpdateCounterSchema,
 } from "@/lib/schemas/settings.schema";
 import { errUrl, okUrl } from "@/lib/messages";
-
-const BASE_EMP = "/ajustes/empresa";
-const BASE_NUM = "/ajustes/numeracion";
+import { tenantBase } from "@/lib/tenant-url";
 
 const str  = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 // ── Actualizar datos de la empresa ────────────────────────────────────────────
 export async function updateTenantSettings(formData: FormData) {
+  const base = await tenantBase();
+  const BASE_EMP = `${base}/ajustes/empresa`;
   const parsed = UpdateTenantSchema.safeParse({
     name:               str(formData, "name"),
     tax_id:             str(formData, "tax_id"),
@@ -63,6 +63,8 @@ function detectImageType(bytes: Uint8Array): "png" | "jpeg" | "webp" | null {
 }
 
 export async function uploadLogo(formData: FormData) {
+  const base = await tenantBase();
+  const BASE_EMP = `${base}/ajustes/empresa`;
   const file = formData.get("logo") as File | null;
   if (!file || file.size === 0) redirect(errUrl(BASE_EMP, "error_generico"));
 
@@ -104,6 +106,8 @@ export async function uploadLogo(formData: FormData) {
 
 // ── Actualizar contador de numeración ─────────────────────────────────────────
 export async function updateCounter(formData: FormData) {
+  const base = await tenantBase();
+  const BASE_NUM = `${base}/ajustes/numeracion`;
   const parsed = UpdateCounterSchema.safeParse({
     key:        str(formData, "key"),
     prefix:     str(formData, "prefix"),

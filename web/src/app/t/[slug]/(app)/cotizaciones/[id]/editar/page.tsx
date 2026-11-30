@@ -39,7 +39,6 @@ export default async function EditarCotizacion({ params, searchParams }: {
       : Promise.resolve({ data: null }),
     supabase.from("charge_types")
       .select("code, name, itbis_aplica, default_unit")
-      .eq("active", true)
       .order("name"),
   ]);
 

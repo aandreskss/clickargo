@@ -1,13 +1,13 @@
 /*
  * Extractor de respaldo Linbis → Clickargo (SOLO LECTURA)
  * ------------------------------------------------------------------
- * Qué hace: lee cuentas, cotizaciones, embarques (masters y houses) y los
- * puertos que usan, con las mismas consultas GET que hace la pantalla de
+ * Qué hace: lee cuentas, cotizaciones, embarques (masters y houses), los cargos
+ * de cada cotización y embarque (venta y costo) y los puertos que usan, con las mismas consultas GET que hace la pantalla de
  * Linbis, y descarga un archivo linbis-respaldo-AAAA-MM-DD.json.
  *
  * Qué NO hace: no crea, edita ni borra nada en Linbis. Solo usa los
- * procedimientos de lectura account.list, quote.list, shipment.list y
- * port.search. No envía datos a ningún otro sitio.
+ * procedimientos de lectura account.list, quote.list, shipment.list,
+ * charge.list y port.search. No envía datos a ningún otro sitio.
  *
  * El respaldo es "ligero": de los ~400 campos que Linbis devuelve por embarque
  * solo guarda los que usa el importador (ver CAMPOS). Así pesa ~200 KB en vez
@@ -143,6 +143,45 @@
   }
   console.log(`  puertos: ${Object.keys(ports).length}`);
 
+  // Cargos (venta = income*, costo = expense*). Una consulta por cotización/embarque.
+  const toNum = (v) => {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const charges = [];
+  const targets = [
+    ...quotes.map((q) => ["QUOTE", q.id]),
+    ...shipments.map((s) => ["SHIPMENT", s.id]),
+  ];
+  for (let i = 0; i < targets.length; i++) {
+    const [entityType, entityId] = targets[i];
+    const list = await query("charge.list", { entityType, entityId });
+    for (const c of list) {
+      const o = {
+        id: c.id,
+        entityType,
+        entityId,
+        code: c.chargeCode?.code ?? null,
+        name: c.chargeCode?.name ?? null,
+        description: c.description ?? null,
+        qtyType: c.incomeChargeQtyType ?? null,
+        qty: toNum(c.incomeQuantity),
+        rate: toNum(c.incomeRate),
+        amount: toNum(c.incomeAmount),
+        currency: c.incomeCurrencyId ?? null,
+        taxRate: toNum(c.incomeTaxRate),
+        expenseQty: toNum(c.expenseQuantity),
+        expenseAmount: toNum(c.expenseAmount),
+        expenseCurrency: c.expenseCurrencyId ?? null,
+        sortOrder: toNum(c.sortOrder),
+      };
+      charges.push(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)));
+    }
+    if ((i + 1) % 25 === 0) console.log(`  cargos: ${i + 1}/${targets.length} registros revisados`);
+  }
+  console.log(`  cargos: ${charges.length}`);
+
   const backup = {
     source: "linbis",
     version: 1,
@@ -151,6 +190,7 @@
     quotes: slim(quotes, CAMPOS.quotes),
     shipments: slim(shipments, CAMPOS.shipments),
     ports,
+    charges,
   };
 
   const json = JSON.stringify(backup);
@@ -167,6 +207,7 @@
     cuentas: backup.accounts.length,
     cotizaciones: backup.quotes.length,
     embarques: backup.shipments.length,
+    cargos: backup.charges.length,
     kb: Math.round(json.length / 1024),
   });
 })();

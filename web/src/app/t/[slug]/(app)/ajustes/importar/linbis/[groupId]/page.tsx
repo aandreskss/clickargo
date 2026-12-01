@@ -6,12 +6,14 @@ import { tenantBase } from "@/lib/tenant-url";
 import { confirmLinbisImport, revertLinbisImport } from "@/app/actions/import-linbis";
 import { Badge, Button, Card, Notice, PageHeader } from "@/components/ui";
 
-const ENTITY_ORDER = ["accounts", "masters", "quotes", "shipments"] as const;
+const ENTITY_ORDER = ["accounts", "masters", "quotes", "shipments", "quote_lines", "shipment_charges"] as const;
 const ENTITY_LABEL: Record<string, string> = {
   accounts: "Cuentas",
   masters: "Masters (MBL/AWB)",
   quotes: "Cotizaciones",
   shipments: "Embarques",
+  quote_lines: "Líneas de cotización",
+  shipment_charges: "Cargos de embarque",
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -56,8 +58,8 @@ export default async function LinbisGroupPage({
   const entityOf = new Map(sorted.map((b) => [b.id, b.entity]));
 
   const numberOf = (raw: unknown): string => {
-    const r = raw as { record?: { number?: string; name?: string } } | null;
-    return r?.record?.number ?? r?.record?.name ?? "";
+    const r = raw as { record?: { number?: string; name?: string; service?: string; description?: string } } | null;
+    return r?.record?.number ?? r?.record?.name ?? r?.record?.service ?? r?.record?.description ?? "";
   };
 
   const statusBadge = (s: string) =>
@@ -120,7 +122,7 @@ export default async function LinbisGroupPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-[var(--color-text-muted)]">
             {isPreview
-              ? "Nada se ha guardado todavía. Al confirmar se crean cuentas, masters, cotizaciones y embarques en ese orden; los que ya existan se saltan."
+              ? "Nada se ha guardado todavía. Al confirmar se crean cuentas, masters, cotizaciones, embarques y sus cargos en ese orden; lo que ya exista se salta."
               : "Puedes deshacer la importación completa mientras los registros no se usen en operaciones nuevas."}
           </p>
           <div className="flex gap-2">

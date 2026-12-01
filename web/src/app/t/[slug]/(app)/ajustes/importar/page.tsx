@@ -63,6 +63,8 @@ export default async function ImportarPage({
   const entityLabel: Record<string, string> = {
     accounts:  "Cuentas",
     masters:   "Masters",
+    quote_lines: "Líneas de cotización",
+    shipment_charges: "Cargos de embarque",
     quotes:    "Cotizaciones",
     shipments: "Embarques",
   };
@@ -78,7 +80,7 @@ export default async function ImportarPage({
           Respaldo completo de Linbis (recomendado)
         </h2>
         <p className="mb-4 text-sm text-[var(--color-text-muted)]">
-          Importa en un solo paso cuentas, masters, cotizaciones y embarques con sus relaciones
+          Importa en un solo paso cuentas, masters, cotizaciones y embarques con sus cargos y relaciones
           (cliente, embarcador, consignatario, naviera, master y cotización de origen). Genera el
           archivo con <code>scripts/linbis/extraer-linbis.js</code> desde la consola de Linbis; el
           extractor solo lee, no modifica nada en Linbis.

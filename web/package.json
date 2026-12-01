@@ -16,7 +16,7 @@
     "@sentry/nextjs": "^11.17.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
-    "@upstash/ratelimit": "^2.2.2",
+    "@upstash/ratelimit": "^2.2.3",
     "@upstash/redis": "^1.41.1",
     "docxtemplater": "^3.71.1",
     "exceljs": "^4.4.0",

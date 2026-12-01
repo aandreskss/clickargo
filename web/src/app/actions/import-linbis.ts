@@ -24,7 +24,8 @@ import {
   type ShipmentRow,
 } from "@/lib/import/linbis-json";
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
+// Debe coincidir con experimental.serverActions.bodySizeLimit en next.config.ts
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const ORDER: EntityKey[] = ["accounts", "masters", "quotes", "shipments"];
 const CHUNK = 100;
 

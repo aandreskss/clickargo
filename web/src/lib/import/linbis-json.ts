@@ -17,7 +17,16 @@ export const LINBIS_SOURCE = "linbis_csv"; // mismo external_source que el impor
 // ── Esquema de entrada (laxo: Linbis agrega campos con frecuencia) ───────────────
 
 const str = z.string().nullish();
-const num = z.number().nullish();
+// Linbis serializa los decimales (peso, volumen, venta) como texto: "1200.50"
+const num = z.preprocess(
+  (v) => {
+    if (typeof v !== "string") return v;
+    const t = v.trim();
+    if (t === "") return null;
+    return Number.isFinite(Number(t)) ? Number(t) : v; // texto no numérico → falla la validación
+  },
+  z.number().nullish(),
+);
 
 const LinbisAccount = z.looseObject({
   id: z.string(),

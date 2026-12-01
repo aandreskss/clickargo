@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: false,
   experimental: {
     serverActions: {
+      // Por defecto Next.js corta en 1 MB. Los imports de Linbis pueden pesar más;
+      // 4 MB queda bajo el tope de 4,5 MB de las funciones de Vercel.
+      bodySizeLimit: "4mb",
       // Permite Server Actions desde el dominio raíz y todos los subdominios de tenant.
       allowedOrigins: [
         "localhost:3000",

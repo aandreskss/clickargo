@@ -139,6 +139,21 @@ describe("utilidades", () => {
     expect(serviceTypeOf("OCEAN", "DOMESTIC").serviceType).toBe("transporte");
   });
 
+  it("acepta decimales como texto (así los envía Linbis)", () => {
+    const b = backup();
+    const raw = JSON.parse(JSON.stringify(b));
+    raw.shipments[1].grossWeightKg = "1200.50";
+    raw.shipments[1].volumeCbm = "3.2";
+    raw.quotes[0].totalSell = "8000.00";
+    raw.quotes[0].pieces = "";
+    const parsed = LinbisBackupSchema.parse(raw);
+    expect(parsed.shipments[1].grossWeightKg).toBe(1200.5);
+    expect(parsed.shipments[1].volumeCbm).toBe(3.2);
+    expect(parsed.quotes[0].totalSell).toBe(8000);
+    expect(parsed.quotes[0].pieces).toBeNull();
+    expect(LinbisBackupSchema.safeParse({ ...raw, quotes: [{ ...raw.quotes[0], pieces: "abc" }] }).success).toBe(false);
+  });
+
   it("rechaza archivos que no son respaldo de Linbis", () => {
     expect(LinbisBackupSchema.safeParse({ source: "otra", version: 1 }).success).toBe(false);
   });

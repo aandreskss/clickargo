@@ -94,7 +94,7 @@ export default async function ImportarPage({
           <Button type="submit">Ver vista previa →</Button>
         </form>
         <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-          Nada se guarda hasta que confirmes en la vista previa. Máximo 10 MB.
+          Nada se guarda hasta que confirmes en la vista previa. Máximo 4 MB.
         </p>
       </Card>
 
@@ -138,7 +138,7 @@ export default async function ImportarPage({
               className="block w-full text-sm text-[var(--color-text-muted)] file:mr-3 file:rounded-[var(--radius)] file:border-0 file:bg-[var(--color-surface-muted)] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[var(--color-text)]"
             />
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Máximo 10 MB · 50 000 filas. Solo archivos CSV de Linbis.
+              Máximo 4 MB · 50 000 filas. Solo archivos CSV de Linbis.
             </p>
           </div>
 

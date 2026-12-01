@@ -22,7 +22,14 @@ re-importar nunca duplica: lo que ya existe se salta.
 
 El extractor solo usa los procedimientos de lectura `account.list`, `quote.list`,
 `shipment.list` y `port.search` (los mismos GET que hace la pantalla de Linbis). No crea,
-edita ni borra nada allá, y quita `securityKey` y `tenantId` de cada registro.
+edita ni borra nada allá.
+
+El respaldo es **ligero**: de los ~400 campos por embarque que devuelve Linbis solo guarda los
+que usa el importador (~200 KB para Box To Go en vez de 1,2 MB). El límite de subida es 4 MB
+(`serverActions.bodySizeLimit` en `next.config.ts`; por defecto Next.js corta en 1 MB).
+
+Linbis envía los decimales (peso, volumen, venta, peso cobrable) como texto (`"1200.50"`). El
+extractor los convierte a número y el esquema del importador también acepta ambos formatos.
 
 El archivo trae datos reales de clientes: guárdalo en `fixtures/linbis/` (en `.gitignore`) o
 bórralo después de importar.
@@ -142,15 +149,17 @@ hay alias, el puerto queda vacío, el nombre se guarda en `data.linbis` y sale u
 
 ---
 
-## 4. Prueba con datos reales (30-nov-2026, sin escribir en la BD)
+## 4. Primera importación real (30-nov-2026)
 
-El transformador se ejecutó contra la cuenta real de Box To Go en Linbis, en el navegador:
+Importado en producción (`logistica-saas`) desde la app, lote `linbis_json`:
 
-- 212 cuentas, 14 masters, 91 cotizaciones, 43 embarques → **0 errores**
-- 14 houses enlazados a su master, 28 embarques enlazados a su cotización
-- Todos los puertos usados existen en el catálogo después de 0062
-- Avisos: 1 plazo de pago "10 DIAS" (queda en contado), 2 masters sin MBL, 3 cotizaciones
-  cross-trade, 1 puerto sin código (Dajabón), 1 naviera fuera del respaldo
+- 213 cuentas, 14 masters, 92 cotizaciones, 45 embarques → **0 errores**
+- 14 houses enlazados a su master, 30 embarques enlazados a su cotización, 31 con naviera
+- Sin notificaciones a clientes
+- Avisos: 2 masters sin MBL, 3 cotizaciones cross-trade, 1 puerto "MIA" sin código,
+  1 naviera fuera del respaldo, 1 plazo "10 DIAS" (queda en contado)
+- Problemas encontrados y corregidos: el respaldo completo (1,2 MB) superaba el límite de 1 MB de
+  Server Actions, y los decimales venían como texto
 
 ---
 

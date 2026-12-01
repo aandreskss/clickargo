@@ -1,4 +1,4 @@
--- 0052_linbis_json_import.sql
+-- 0062_linbis_json_import.sql
 -- Importación completa desde un respaldo JSON de Linbis (scripts/linbis/extraer-linbis.js).
 -- A diferencia del CSV (una entidad por archivo, sin relaciones), el respaldo trae
 -- cuentas, cotizaciones, masters y embarques con sus referencias cruzadas, así que

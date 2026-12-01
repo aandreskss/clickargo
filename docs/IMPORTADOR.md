@@ -37,7 +37,7 @@ bórralo después de importar.
 4. "Deshacer todo" (`revert_import_group`): borra en orden inverso. Si una cuenta importada ya
    se usa en algo creado a mano en Clickargo, el FK aborta y no se borra nada.
 
-Requiere la migración `0052_linbis_json_import.sql`.
+Requiere la migración `0062_linbis_json_import.sql`.
 
 ---
 
@@ -134,7 +134,7 @@ COMPLETED→`completed`, CANCELLED→`cancelled`. Cualquier otra → `booked`.
 
 ### Puertos
 
-Linbis usa UN/LOCODE como id, salvo puertos creados a mano (id interno). La migración 0052
+Linbis usa UN/LOCODE como id, salvo puertos creados a mano (id interno). La migración 0062
 siembra en `ports` los 49 códigos que usa Box To Go y faltaban. Los puertos manuales se
 traducen con `CUSTOM_PORT_ALIASES` (RIO HAINA→DOHAI, PUERTO PLATA→DOPOP, GENOVA→ITGOA, …); si no
 hay alias, el puerto queda vacío, el nombre se guarda en `data.linbis` y sale un aviso
@@ -148,7 +148,7 @@ El transformador se ejecutó contra la cuenta real de Box To Go en Linbis, en el
 
 - 212 cuentas, 14 masters, 91 cotizaciones, 43 embarques → **0 errores**
 - 14 houses enlazados a su master, 28 embarques enlazados a su cotización
-- Todos los puertos usados existen en el catálogo después de 0052
+- Todos los puertos usados existen en el catálogo después de 0062
 - Avisos: 1 plazo de pago "10 DIAS" (queda en contado), 2 masters sin MBL, 3 cotizaciones
   cross-trade, 1 puerto sin código (Dajabón), 1 naviera fuera del respaldo
 

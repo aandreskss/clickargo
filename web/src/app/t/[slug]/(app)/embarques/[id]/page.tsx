@@ -138,11 +138,12 @@ export default async function FichaEmbarque({
   // Verificar can_see_costs para el tab de Cargos
   const { data: membership } = await supabase
     .from("memberships")
-    .select("can_see_costs, can_approve_cost_sheets, role")
+    .select("can_see_costs, can_see_referrals, can_approve_cost_sheets, role")
     .eq("tenant_id", tenant.id)
     .eq("user_id", user!.id)
     .maybeSingle();
-  const canSeeCosts = membership?.can_see_costs === true;
+  const canSeeCosts     = membership?.can_see_costs === true;
+  const canSeeReferrals = membership?.can_see_referrals === true;
 
   const [{ data: relatedAccounts }, { data: ports }, { data: tcePortEntries }, { data: shipmentDocs }] = await Promise.all([
     accountIds.length > 0
@@ -262,6 +263,33 @@ export default async function FichaEmbarque({
     costSheetLines = linesRes.data ?? [];
     reimbursables  = reimRes.data ?? [];
     financialRules = rulesRes.data ?? [];
+  }
+
+  // N1: Referidos vinculados al cliente del embarque (gated en can_see_referrals)
+  let activeReferrals: Array<{
+    id: string;
+    name: string;
+    payment_type: string;
+    rate: number | null;
+    fixed_amount: number | null;
+    currency: string | null;
+  }> = [];
+
+  if (canSeeReferrals && costSheet && ship.account_id) {
+    const { data: referralLinks } = await supabase
+      .from("referral_client_links")
+      .select("referrals(id, name, payment_type, rate, fixed_amount, currency, active)")
+      .eq("account_id", ship.account_id)
+      .eq("tenant_id", tenant.id);
+
+    activeReferrals = (referralLinks ?? []).flatMap((l) => {
+      const r = l.referrals as unknown as {
+        id: string; name: string; payment_type: string;
+        rate: number | null; fixed_amount: number | null;
+        currency: string | null; active: boolean;
+      } | null;
+      return r?.active ? [r] : [];
+    });
   }
 
   const accountName = (aid: string | null | undefined) =>
@@ -1724,6 +1752,71 @@ export default async function FichaEmbarque({
                     </div>
                   )}
                 </Card>
+
+                {/* N1 — Sugerencia de gestión comercial para referidos activos del cliente */}
+                {canSeeReferrals && (costSheet.status === "draft" || costSheet.status === "returned") && (() => {
+                  const addedRuleRefs = new Set((costSheetLines ?? []).map((l) => l.rule_ref).filter(Boolean));
+                  const pendingRefs   = activeReferrals.filter((r) => !addedRuleRefs.has(`referral:${r.id}`));
+                  if (pendingRefs.length === 0) return null;
+
+                  return (
+                    <div className="rounded-[var(--radius)] border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/5 p-4 text-sm">
+                      <p className="font-medium text-[var(--color-text)] mb-3">
+                        Este cliente tiene {pendingRefs.length === 1 ? "un referido" : `${pendingRefs.length} referidos`} activo{pendingRefs.length !== 1 ? "s" : ""}.
+                        {" "}¿Deseas agregar la gestión comercial a la hoja de costos?
+                      </p>
+                      <div className="space-y-2">
+                        {pendingRefs.map((ref) => {
+                          const ruleRef     = `referral:${ref.id}`;
+                          const isNeg       = ref.payment_type === "negotiated";
+                          const refCurrency = (ref.currency ?? "USD") as "USD" | "DOP";
+                          const preAmount   = ref.payment_type === "pct_venta"
+                            ? Math.round(profit.sale_usd * (ref.rate ?? 0) / 100 * 100) / 100
+                            : ref.payment_type === "fixed_container"
+                            ? (ref.fixed_amount ?? 0) * (containers?.length ?? 1)
+                            : ref.fixed_amount ?? 0;
+                          const useCurrency = ref.payment_type === "pct_venta" ? "USD" : refCurrency;
+                          const label = ref.payment_type === "pct_venta"
+                            ? `${ref.rate}% s/ venta → ${fmtMoney(preAmount)}`
+                            : ref.payment_type === "negotiated"
+                            ? "Monto pactado"
+                            : ref.payment_type === "fixed_container"
+                            ? `${fmtMoney(ref.fixed_amount!, refCurrency)} × ${containers?.length ?? 1} cont. → ${fmtMoney(preAmount, refCurrency)}`
+                            : fmtMoney(ref.fixed_amount!, refCurrency);
+
+                          return (
+                            <form key={ref.id} action={upsertCostSheetLine} className="flex flex-wrap items-end gap-3">
+                              <input type="hidden" name="cost_sheet_id" value={costSheet.id} />
+                              <input type="hidden" name="shipment_id"   value={id} />
+                              <input type="hidden" name="line_type"     value="expense" />
+                              <input type="hidden" name="description"   value="Gestión comercial" />
+                              <input type="hidden" name="qty"           value="1" />
+                              <input type="hidden" name="currency"      value={useCurrency} />
+                              <input type="hidden" name="rule_ref"      value={ruleRef} />
+                              {!isNeg && <input type="hidden" name="unit_cost" value={preAmount.toString()} />}
+                              <span className="flex-1 text-[var(--color-text-muted)]">
+                                <span className="font-medium text-[var(--color-text)]">{ref.name}</span>
+                                {" — "}{label}
+                              </span>
+                              {isNeg && (
+                                <input
+                                  name="unit_cost"
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  required
+                                  placeholder="Monto"
+                                  className="w-28 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-sm text-[var(--color-text)]"
+                                />
+                              )}
+                              <Button variant="secondary" type="submit">Agregar</Button>
+                            </form>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Líneas de gasto */}
                 <Card>

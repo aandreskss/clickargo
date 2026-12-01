@@ -20,17 +20,27 @@ import {
   type AccountRow,
   type EntityKey,
   type MasterRow,
+  type QuoteLineRow,
   type QuoteRow,
+  type ShipmentChargeRow,
   type ShipmentRow,
 } from "@/lib/import/linbis-json";
 
 // Debe coincidir con experimental.serverActions.bodySizeLimit en next.config.ts
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
-const ORDER: EntityKey[] = ["accounts", "masters", "quotes", "shipments"];
+const ORDER: EntityKey[] = ["accounts", "masters", "quotes", "shipments", "quote_lines", "shipment_charges"];
+/** Entidades con external_source/external_id propios (las líneas de cargo no los tienen). */
+const PARENT_ENTITIES = new Set<EntityKey>(["accounts", "masters", "quotes", "shipments"]);
+/** Tabla destino de cada entidad del respaldo. */
+const TABLE: Record<EntityKey, string> = {
+  accounts: "accounts", masters: "masters", quotes: "quotes", shipments: "shipments",
+  quote_lines: "quote_lines", shipment_charges: "shipment_charges",
+};
 const CHUNK = 100;
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
-type AnyRow = AccountRow | MasterRow | QuoteRow | ShipmentRow;
+type AnyRow = AccountRow | MasterRow | QuoteRow | ShipmentRow | QuoteLineRow | ShipmentChargeRow;
+type IdMaps = Record<"accounts" | "masters" | "quotes" | "shipments", Map<string, string>>;
 
 const GroupIdSchema = z.string().uuid();
 
@@ -77,6 +87,7 @@ export async function uploadLinbisBackup(formData: FormData) {
     for (const entity of ORDER) {
       const rows = result[entity] as AnyRow[];
       const failed = result.issues.filter((i) => i.entity === entity && i.level === "error");
+      if (!PARENT_ENTITIES.has(entity) && rows.length === 0 && failed.length === 0) continue;
       const { data: batch, error } = await supabase
         .from("import_batches")
         .insert({
@@ -146,7 +157,7 @@ async function existingIds(supabase: SupabaseClient, tenantId: string, entity: E
   const map = new Map<string, string>();
   for (let i = 0; i < ids.length; i += 200) {
     const { data } = await supabase
-      .from(entity)
+      .from(TABLE[entity])
       .select("id, external_id")
       .eq("tenant_id", tenantId)
       .eq("external_source", LINBIS_SOURCE)
@@ -156,11 +167,18 @@ async function existingIds(supabase: SupabaseClient, tenantId: string, entity: E
   return map;
 }
 
-function buildRecord(
-  entity: EntityKey,
-  row: AnyRow,
-  ids: Record<"accounts" | "masters" | "quotes", Map<string, string>>,
-): { record: Record<string, unknown> } | { error: string } {
+/** uuid de los padres (cotización/embarque) que ya tienen líneas: no se les agregan las de Linbis. */
+async function parentsWithLines(supabase: SupabaseClient, table: "quote_lines" | "shipment_charges", parentIds: string[]) {
+  const col = table === "quote_lines" ? "quote_id" : "shipment_id";
+  const set = new Set<string>();
+  for (let i = 0; i < parentIds.length; i += 200) {
+    const { data } = await supabase.from(table).select(col).in(col, parentIds.slice(i, i + 200));
+    for (const r of (data ?? []) as Array<Record<string, string>>) set.add(r[col]);
+  }
+  return set;
+}
+
+function buildRecord(entity: EntityKey, row: AnyRow, ids: IdMaps): { record: Record<string, unknown> } | { error: string } {
   const acc = (ref: string | null) => (ref ? ids.accounts.get(ref) ?? null : null);
   switch (entity) {
     case "accounts":
@@ -192,6 +210,49 @@ function buildRecord(
         },
       };
     }
+    case "quote_lines": {
+      const l = row as QuoteLineRow;
+      const quoteId = ids.quotes.get(l.quoteRef);
+      return quoteId ? { record: { ...l.record, quote_id: quoteId } } : { error: "La cotización no se importó" };
+    }
+    case "shipment_charges": {
+      const c = row as ShipmentChargeRow;
+      const shipmentId = ids.shipments.get(c.shipmentRef);
+      return shipmentId ? { record: { ...c.record, shipment_id: shipmentId } } : { error: "El embarque no se importó" };
+    }
+  }
+}
+
+/** Inserta los costos (tabla protegida por can_see_costs) de las líneas recién creadas. */
+async function insertCosts(
+  supabase: SupabaseClient,
+  tenantId: string,
+  entity: "quote_lines" | "shipment_charges",
+  created: Array<{ id: string; row: AnyRow }>,
+) {
+  const rows = created.flatMap(({ id, row }): Array<Record<string, unknown>> => {
+    if (entity === "quote_lines") {
+      const cost = (row as QuoteLineRow).cost;
+      return cost ? [{ tenant_id: tenantId, quote_line_id: id, cost: cost.amount, currency: cost.currency, notes: "Importado de Linbis" }] : [];
+    }
+    const cost = (row as ShipmentChargeRow).cost;
+    return cost ? [{ tenant_id: tenantId, shipment_charge_id: id, unit_cost: cost.unitCost, currency: cost.currency }] : [];
+  });
+  const table = entity === "quote_lines" ? "quote_line_costs" : "shipment_charge_costs";
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error } = await supabase.from(table).insert(rows.slice(i, i + CHUNK));
+    if (error) throw error;
+  }
+}
+
+/** Actualiza import_rows en paralelo acotado. */
+async function markRows(
+  supabase: SupabaseClient,
+  updates: Array<{ id: string; status: "ok" | "skipped" | "error"; message?: string | null; created_record_id?: string }>,
+) {
+  for (let i = 0; i < updates.length; i += 20) {
+    await Promise.all(updates.slice(i, i + 20).map(({ id, ...u }) =>
+      supabase.from("import_rows").update(u).eq("id", id)));
   }
 }
 
@@ -214,10 +275,11 @@ export async function confirmLinbisImport(formData: FormData) {
     .eq("group_id", groupId);
   if (!batches || batches.length === 0) redirect(errUrl(root, "import_lote_no_encontrado"));
 
-  const ids = {
+  const ids: IdMaps = {
     accounts: new Map<string, string>(),
     masters: new Map<string, string>(),
     quotes: new Map<string, string>(),
+    shipments: new Map<string, string>(),
   };
 
   try {
@@ -233,74 +295,87 @@ export async function confirmLinbisImport(formData: FormData) {
         .order("row_number");
       const rows = (pending ?? []) as Array<{ id: string; external_id: string; raw_data: AnyRow }>;
 
-      // Ya importados en una corrida anterior → se saltan pero alimentan las referencias
-      const already = await existingIds(supabase, tenant.id, entity, rows.map((r) => r.external_id));
-      if (entity !== "shipments") for (const [k, v] of already) ids[entity].set(k, v);
-
       let created = 0, skipped = 0, errors = batch.error_count ?? 0;
-      const toInsert: Array<{ rowId: string; externalId: string; record: Record<string, unknown> }> = [];
+      const updates: Parameters<typeof markRows>[1] = [];
+      const toInsert: Array<{ rowId: string; externalId: string; row: AnyRow; record: Record<string, unknown> }> = [];
+
+      // Duplicados: los padres por external_id; las líneas, si su padre ya tiene líneas
+      let skipRow: (r: (typeof rows)[number]) => string | null = () => null;
+      if (PARENT_ENTITIES.has(entity)) {
+        const already = await existingIds(supabase, tenant.id, entity, rows.map((r) => r.external_id));
+        for (const [k, v] of already) ids[entity as keyof IdMaps].set(k, v);
+        skipRow = (r) => (already.has(r.external_id) ? "Ya existía (importado antes)" : null);
+      } else {
+        const isQuote = entity === "quote_lines";
+        const parentMap = isQuote ? ids.quotes : ids.shipments;
+        const parentOf = (r: AnyRow) => parentMap.get(isQuote ? (r as QuoteLineRow).quoteRef : (r as ShipmentChargeRow).shipmentRef);
+        const withLines = await parentsWithLines(
+          supabase,
+          isQuote ? "quote_lines" : "shipment_charges",
+          [...new Set(rows.map((r) => parentOf(r.raw_data)).filter((x): x is string => !!x))],
+        );
+        skipRow = (r) => {
+          const p = parentOf(r.raw_data);
+          return p && withLines.has(p) ? (isQuote ? "La cotización ya tenía líneas" : "El embarque ya tenía cargos") : null;
+        };
+      }
 
       for (const r of rows) {
-        if (already.has(r.external_id)) {
+        const why = skipRow(r);
+        if (why) {
           skipped++;
-          await supabase.from("import_rows")
-            .update({ status: "skipped", message: "Ya existía (importado antes)" }).eq("id", r.id);
+          updates.push({ id: r.id, status: "skipped", message: why });
           continue;
         }
         const built = buildRecord(entity, r.raw_data, ids);
         if ("error" in built) {
           errors++;
-          await supabase.from("import_rows").update({ status: "error", message: built.error }).eq("id", r.id);
+          updates.push({ id: r.id, status: "error", message: built.error });
           continue;
         }
+        const extra = PARENT_ENTITIES.has(entity)
+          ? { external_source: LINBIS_SOURCE, external_id: r.external_id }
+          : {};
         toInsert.push({
           rowId: r.id,
           externalId: r.external_id,
-          record: {
-            ...built.record,
-            tenant_id: tenant.id,
-            external_source: LINBIS_SOURCE,
-            external_id: r.external_id,
-            created_by: user.id,
-          },
+          row: r.raw_data,
+          record: { ...built.record, ...extra, tenant_id: tenant.id, ...(entity === "quote_lines" ? {} : { created_by: user.id }) },
         });
       }
 
-      const insertOne = async (item: (typeof toInsert)[number]) => {
-        const { data, error } = await supabase.from(entity).insert(item.record).select("id").single();
-        if (error || !data) {
-          errors++;
-          await supabase.from("import_rows")
-            .update({ status: "error", message: (error?.message ?? "Error al insertar").slice(0, 300) })
-            .eq("id", item.rowId);
-          return;
-        }
+      const newlyCreated: Array<{ id: string; row: AnyRow }> = [];
+      const onCreated = (item: (typeof toInsert)[number], id: string) => {
         created++;
-        if (entity !== "shipments") ids[entity].set(item.externalId, data.id as string);
-        await supabase.from("import_rows")
-          .update({ status: "ok", created_record_id: data.id }).eq("id", item.rowId);
+        if (PARENT_ENTITIES.has(entity)) ids[entity as keyof IdMaps].set(item.externalId, id);
+        newlyCreated.push({ id, row: item.row });
+        updates.push({ id: item.rowId, status: "ok", created_record_id: id });
       };
 
-      // En bloques; si un bloque falla, fila por fila para identificar el registro culpable
+      // En bloques (RETURNING conserva el orden del INSERT); si un bloque falla, fila por fila
       for (let i = 0; i < toInsert.length; i += CHUNK) {
         const chunk = toInsert.slice(i, i + CHUNK);
-        const { data, error } = await supabase
-          .from(entity)
-          .insert(chunk.map((c) => c.record))
-          .select("id, external_id");
-        if (error || !data) {
-          for (const item of chunk) await insertOne(item);
+        const { data, error } = await supabase.from(TABLE[entity]).insert(chunk.map((c) => c.record)).select("id");
+        if (!error && data && data.length === chunk.length) {
+          chunk.forEach((item, k) => onCreated(item, (data[k] as { id: string }).id));
           continue;
         }
-        const byExt = new Map((data as Array<{ id: string; external_id: string }>).map((d) => [d.external_id, d.id]));
         for (const item of chunk) {
-          const id = byExt.get(item.externalId);
-          if (!id) continue;
-          created++;
-          if (entity !== "shipments") ids[entity].set(item.externalId, id);
-          await supabase.from("import_rows").update({ status: "ok", created_record_id: id }).eq("id", item.rowId);
+          const one = await supabase.from(TABLE[entity]).insert(item.record).select("id").single();
+          if (one.error || !one.data) {
+            errors++;
+            updates.push({ id: item.rowId, status: "error", message: (one.error?.message ?? "Error al insertar").slice(0, 300) });
+          } else {
+            onCreated(item, one.data.id as string);
+          }
         }
       }
+
+      if (entity === "quote_lines" || entity === "shipment_charges") {
+        await insertCosts(supabase, tenant.id, entity, newlyCreated);
+      }
+
+      await markRows(supabase, updates);
 
       await supabase
         .from("import_batches")

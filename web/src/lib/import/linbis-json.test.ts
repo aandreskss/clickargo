@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   LinbisBackupSchema,
   isoDate,
+  qtyAndPrice,
   serviceTypeOf,
   transformLinbisBackup,
   type LinbisBackup,
@@ -123,6 +124,74 @@ describe("transformLinbisBackup", () => {
     expect(issue("d1")).toMatch(/Notificar a/);
 
     expect(r.issues.find((i) => i.externalId === "s_bad")?.level).toBe("error");
+  });
+});
+
+describe("cargos", () => {
+  function withCharges() {
+    const raw = JSON.parse(JSON.stringify(backup()));
+    raw.charges = [
+      // cotización q1 (import): flete con costo, verificación con ITBIS
+      { id: "c1", entityType: "QUOTE", entityId: "q1", code: "OCEAN", name: "Ocean Freight", description: "Ocean Freight",
+        qtyType: "FLAT", qty: "2", rate: "1500", amount: "3000", currency: "USD", taxRate: "0",
+        expenseAmount: "2400", expenseCurrency: "USD", sortOrder: 0 },
+      { id: "c2", entityType: "QUOTE", entityId: "q1", code: "VER", name: "Verificacion", description: "Verificacion",
+        qtyType: "FLAT", qty: "1", rate: "85", amount: "85", currency: "USD", taxRate: "18", sortOrder: 1 },
+      // THC en importación → destino; código desconocido → otro con descripción
+      { id: "c3", entityType: "QUOTE", entityId: "q1", code: "THC", name: "Terminal Handling Charge", description: "THC",
+        qty: "1", rate: "120", amount: "120", currency: "USD", taxRate: "0", sortOrder: 2 },
+      { id: "c4", entityType: "QUOTE", entityId: "q1", code: "VUCE", name: "VUCE", description: "VUCE",
+        qty: "1", rate: "15", amount: "15", currency: "USD", sortOrder: 3 },
+      // cotización que no se importa → su cargo tampoco
+      { id: "c5", entityType: "QUOTE", entityId: "q3", code: "AIR", amount: "10", qty: "1", rate: "10", currency: "USD" },
+      // house h1: mínimo aplicado (qty × rate ≠ amount) → 1 × amount, unidad flat
+      { id: "c6", entityType: "SHIPMENT", entityId: "h1", code: "CFS", name: "CFS", description: "CFS",
+        qtyType: "PER_CBM", qty: "2", rate: "35", amount: "150", currency: "USD", taxRate: "18",
+        expenseAmount: "90", expenseCurrency: "USD", sortOrder: 0 },
+      // house h1: por kg sin mínimo, costo por unidad
+      { id: "c7", entityType: "SHIPMENT", entityId: "h1", code: "AIR", name: "Air Freight", description: "Air Freight",
+        qtyType: "CHARGEABLE_WEIGHT", qty: "100", rate: "2.5", amount: "250", currency: "USD", taxRate: "0",
+        expenseAmount: "200", sortOrder: 1 },
+      // cargo en master consolidado → no se importa (aviso)
+      { id: "c8", entityType: "SHIPMENT", entityId: "m1", code: "OCEAN", qty: "1", rate: "900", amount: "900", currency: "USD" },
+    ];
+    return transformLinbisBackup(LinbisBackupSchema.parse(raw));
+  }
+
+  it("líneas de cotización: catálogo, ITBIS, costo total y descripción", () => {
+    const r = withCharges();
+    expect(r.quote_lines.map((l) => l.externalId)).toEqual(["c1", "c2", "c3", "c4"]);
+    const [flete, ver, thc, vuce] = r.quote_lines;
+    expect(flete).toMatchObject({ quoteRef: "q1", cost: { amount: 2400, currency: "USD" },
+      record: { charge_type_code: "flete", qty: 2, unit_price: 1500, taxable: false, item_description: null } });
+    expect(ver.record).toMatchObject({ charge_type_code: "verificacion", taxable: true });
+    expect(ver.cost).toBeNull();
+    expect(thc.record.charge_type_code).toBe("thc_destino");
+    expect(vuce.record).toMatchObject({ charge_type_code: "otro", item_description: "VUCE" });
+  });
+
+  it("cargos de embarque: mínimo aplicado, unidad, costo por unidad y masters", () => {
+    const r = withCharges();
+    expect(r.shipment_charges.map((c) => c.externalId)).toEqual(["c6", "c7"]);
+    const [cfs, air] = r.shipment_charges;
+    expect(cfs).toMatchObject({ shipmentRef: "h1", cost: { unitCost: 90 },
+      record: { charge_type_id: "cfs", quantity: 1, unit_price: 150, unit: "flat", tax_rate: 0.18 } });
+    expect(air).toMatchObject({ cost: { unitCost: 2 },
+      record: { charge_type_id: "flete", quantity: 100, unit_price: 2.5, unit: "kg", tax_rate: 0 } });
+    expect(r.issues.some((i) => i.entity === "shipment_charges" && /master consolidado/.test(i.message))).toBe(true);
+  });
+
+  it("qtyAndPrice cuadra venta y costo al centavo con Linbis", () => {
+    expect(qtyAndPrice(3, 33.333, 100)).toMatchObject({ qty: 1, price: 100, collapsed: true });
+    expect(qtyAndPrice(4, 2.5, 10, 7.01)).toMatchObject({ qty: 1, price: 10, unitCost: 7.01, collapsed: true });
+    expect(qtyAndPrice(4, 2.5, 10, 6)).toMatchObject({ qty: 4, price: 2.5, unitCost: 1.5, collapsed: false });
+    expect(qtyAndPrice(0, 50, 50)).toMatchObject({ qty: 1, price: 50 });
+  });
+
+  it("respaldos sin cargos siguen siendo válidos", () => {
+    const r = transformLinbisBackup(backup());
+    expect(r.quote_lines).toEqual([]);
+    expect(r.shipment_charges).toEqual([]);
   });
 });
 

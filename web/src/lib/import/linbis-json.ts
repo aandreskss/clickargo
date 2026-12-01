@@ -125,6 +125,25 @@ const LinbisPort = z.looseObject({
   type: str,
 });
 
+const LinbisCharge = z.looseObject({
+  id: z.string(),
+  entityType: z.enum(["QUOTE", "SHIPMENT"]),
+  entityId: z.string(),
+  code: str,
+  name: str,
+  description: str,
+  qtyType: str,
+  qty: num,
+  rate: num,
+  amount: num,
+  currency: str,
+  taxRate: num,
+  expenseQty: num,
+  expenseAmount: num,
+  expenseCurrency: str,
+  sortOrder: num,
+});
+
 export const LinbisBackupSchema = z.object({
   source: z.literal("linbis"),
   version: z.literal(1),
@@ -133,6 +152,8 @@ export const LinbisBackupSchema = z.object({
   quotes: z.array(LinbisQuote),
   shipments: z.array(LinbisShipment),
   ports: z.record(z.string(), LinbisPort),
+  // Opcional: respaldos generados antes de 2026-12-01 no traen cargos
+  charges: z.array(LinbisCharge).optional(),
 });
 
 export type LinbisBackup = z.infer<typeof LinbisBackupSchema>;
@@ -236,7 +257,42 @@ export interface ShipmentRow {
 export type ServiceType =
   | "mar_import" | "mar_export" | "aire_import" | "aire_export" | "aduana" | "transporte";
 
-export type EntityKey = "accounts" | "masters" | "quotes" | "shipments";
+export interface QuoteLineRow {
+  externalId: string;
+  quoteRef: string;
+  /** Costo total de la línea (quote_line_costs.cost); null si Linbis no tiene costo */
+  cost: { amount: number; currency: "USD" | "DOP" } | null;
+  record: {
+    service: string;
+    charge_type_code: string;
+    item_description: string | null;
+    qty: number;
+    unit_price: number;
+    currency: "USD" | "DOP";
+    taxable: boolean;
+    sort_order: number;
+  };
+}
+
+export interface ShipmentChargeRow {
+  externalId: string;
+  shipmentRef: string;
+  /** Costo por unidad (shipment_charge_costs.unit_cost); null si Linbis no tiene costo */
+  cost: { unitCost: number; currency: "USD" | "DOP" } | null;
+  record: {
+    charge_type_id: string;
+    description: string;
+    quantity: number;
+    unit: "kg" | "cbm" | "flat";
+    unit_price: number;
+    currency: "USD" | "DOP";
+    tax_rate: number;
+    sort_order: number;
+  };
+}
+
+export type EntityKey =
+  | "accounts" | "masters" | "quotes" | "shipments" | "quote_lines" | "shipment_charges";
 
 export interface RowIssue {
   entity: EntityKey;
@@ -251,6 +307,8 @@ export interface TransformResult {
   masters: MasterRow[];
   quotes: QuoteRow[];
   shipments: ShipmentRow[];
+  quote_lines: QuoteLineRow[];
+  shipment_charges: ShipmentChargeRow[];
   issues: RowIssue[];
 }
 
@@ -345,6 +403,57 @@ function creditDaysOf(term: string | null | undefined): { days: 0 | 15 | 21 | 30
 
 function validRnc(v: string): boolean {
   return /^\d{9}$|^\d{11}$/.test(v);
+}
+
+/**
+ * Código de cargo de Linbis → código del catálogo global `charge_types`.
+ * Lo que no esté aquí va a `otro` con el nombre de Linbis en la descripción, así no se
+ * pierde información. Es un adaptador de importación: no define categorías nuevas.
+ */
+export const LINBIS_CHARGE_MAP: Record<string, string> = {
+  OCEAN: "flete", LCL: "flete", AIR: "flete", AF: "flete", FRT: "flete",
+  BL: "bl_fee", AWB: "bl_fee",
+  GA: "aduana", CUSTOMS: "aduana", CUSTOMSO: "aduana", CUS: "aduana",
+  VER: "verificacion", VDGA: "verificacion", EXAM: "inspeccion",
+  CFS: "cfs",
+  THCD: "dthc_lcl",
+  FHC: "fhc_lcl", FHCD: "fhc_lcl",
+  STORAGE: "almacenaje", PGALM: "almacenaje",
+  INS: "seguro", INSURANCE: "seguro",
+  TRANSP: "otro", TRANSS: "otro",
+};
+
+/** THC sin destino explícito: en importación es en destino, en exportación en origen. */
+function chargeTypeOf(code: string | null | undefined, direction: "import" | "export"): string {
+  const c = (code ?? "").toUpperCase();
+  if (c === "THC") return direction === "import" ? "thc_destino" : "thc_origen";
+  return LINBIS_CHARGE_MAP[c] ?? "otro";
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Cantidad, precio y costo unitario. Los precios en Clickargo tienen 2 decimales: si
+ * qty × precio redondeado no da exactamente el monto de Linbis (mínimos aplicados,
+ * tarifas con más decimales) o el costo por unidad no cuadra, se importa 1 × monto
+ * total para que venta y costo coincidan al centavo con Linbis.
+ */
+export function qtyAndPrice(
+  qty: number | null | undefined,
+  rate: number | null | undefined,
+  amount: number | null | undefined,
+  expense = 0,
+) {
+  const a = round2(Math.max(amount ?? 0, 0));
+  const q = qty ?? 0;
+  const r = round2(rate ?? 0);
+  const exact = (n: number) => Math.abs(n) < 0.005;
+  if (q > 0 && r >= 0 && exact(round2(q * r) - a) && (expense <= 0 || exact(round2(round2(expense / q) * q) - expense))) {
+    return { qty: q, price: r, unitCost: expense > 0 ? round2(expense / q) : 0, collapsed: false };
+  }
+  return { qty: 1, price: a, unitCost: expense, collapsed: true };
 }
 
 // ── Transformación ───────────────────────────────────────────────────────────────
@@ -591,5 +700,86 @@ export function transformLinbisBackup(backup: LinbisBackup): TransformResult {
     });
   }
 
-  return { accounts, masters, quotes, shipments, issues };
+  // ── Cargos ──
+  const quoteDirection = new Map(backup.quotes.map((q) => [q.id, serviceTypeOf(q.mode, q.operationType).direction]));
+  const importedQuotes = new Set(quotes.map((q) => q.externalId));
+  const shipmentById = new Map(backup.shipments.map((s) => [s.id, s]));
+  const importedShipments = new Set(shipments.map((s) => s.externalId));
+
+  const quote_lines: QuoteLineRow[] = [];
+  const shipment_charges: ShipmentChargeRow[] = [];
+  let skippedMasterCharges = 0;
+
+  for (const c of backup.charges ?? []) {
+    const label = text(c.name) ?? text(c.code) ?? "Cargo";
+    const description = text(c.description) ?? label;
+    const currency = c.currency === "DOP" ? "DOP" : "USD";
+    if (c.currency && c.currency !== "USD" && c.currency !== "DOP") {
+      warn(c.entityType === "QUOTE" ? "quote_lines" : "shipment_charges", c.id, label,
+        `Moneda ${c.currency} no soportada; se importó como USD`);
+    }
+    const taxed = (c.taxRate ?? 0) > 0;
+    const sort = Math.round(c.sortOrder ?? 0);
+    const expense = (c.expenseAmount ?? 0) > 0 ? round2(c.expenseAmount ?? 0) : 0;
+    // En cotizaciones el costo es total por línea, así que no condiciona la cantidad
+    const { qty, price, unitCost, collapsed } =
+      qtyAndPrice(c.qty, c.rate, c.amount, c.entityType === "SHIPMENT" ? expense : 0);
+    const expenseCurrency = c.expenseCurrency === "DOP" ? "DOP" : "USD";
+
+    if (c.entityType === "QUOTE") {
+      if (!importedQuotes.has(c.entityId)) continue; // la cotización no se importa → su cargo tampoco
+      const typeCode = chargeTypeOf(c.code, quoteDirection.get(c.entityId) ?? "import");
+      quote_lines.push({
+        externalId: c.id,
+        quoteRef: c.entityId,
+        cost: expense > 0 ? { amount: expense, currency: expenseCurrency } : null,
+        record: {
+          service: description,
+          charge_type_code: typeCode,
+          item_description: typeCode === "otro" || description !== label ? description : null,
+          qty,
+          unit_price: price,
+          currency,
+          taxable: taxed,
+          sort_order: sort,
+        },
+      });
+      continue;
+    }
+
+    // SHIPMENT
+    const s = shipmentById.get(c.entityId);
+    if (!s) continue;
+    if (masterIds.has(c.entityId)) {
+      skippedMasterCharges++;
+      continue; // Clickargo no tiene cargos a nivel de master consolidado
+    }
+    if (!importedShipments.has(c.entityId)) continue;
+    const direction = serviceTypeOf(s.mode, s.operationType).direction;
+    const qt = (c.qtyType ?? "").toUpperCase();
+    const unit: ShipmentChargeRow["record"]["unit"] =
+      collapsed ? "flat" : qt === "PER_CBM" ? "cbm" : qt === "PER_KG" || qt === "CHARGEABLE_WEIGHT" ? "kg" : "flat";
+    shipment_charges.push({
+      externalId: c.id,
+      shipmentRef: c.entityId,
+      cost: expense > 0 ? { unitCost, currency: expenseCurrency } : null,
+      record: {
+        charge_type_id: chargeTypeOf(c.code, direction),
+        description,
+        quantity: qty,
+        unit,
+        unit_price: price,
+        currency,
+        tax_rate: taxed ? 0.18 : 0,
+        sort_order: sort,
+      },
+    });
+  }
+
+  if (skippedMasterCharges > 0) {
+    warn("shipment_charges", "masters", "Masters consolidados",
+      `${skippedMasterCharges} cargos están en el master consolidado y no en sus houses; Clickargo no tiene cargos de master, no se importaron`);
+  }
+
+  return { accounts, masters, quotes, shipments, quote_lines, shipment_charges, issues };
 }

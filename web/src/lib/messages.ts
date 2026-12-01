@@ -174,6 +174,12 @@ export const MSG = {
   import_lote_no_importado:      "Este lote no puede deshacerse (no está en estado 'importado').",
   import_sin_datos:              "El CSV no contiene filas de datos.",
   import_error_generico:         "No se pudo completar la importación. Inténtalo de nuevo.",
+  // importación de respaldo Linbis (JSON)
+  import_json_tipo_invalido:     "Solo se permiten respaldos de Linbis (.json) generados con el extractor.",
+  import_json_formato_invalido:  "El archivo no es un respaldo válido de Linbis. Vuelve a generarlo con el extractor.",
+  import_json_importado:         "Respaldo de Linbis importado. Revisa los avisos antes de continuar.",
+  import_json_revertido:         "Importación del respaldo deshecha. Se eliminaron los registros creados.",
+  import_json_no_revertible:     "No se pudo deshacer: hay registros importados que ya se usan en Clickargo.",
   // hoja de costos (M2)
   hoja_creada:               "Hoja de costos creada.",
   hoja_linea_guardada:       "Línea de gasto registrada.",

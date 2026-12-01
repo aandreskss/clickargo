@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nuevo embarque</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <nav aria-label="Ruta" style="font-size: 14px; color: #5A6178"><a href="Embarques.dc.html">Embarques</a> / Nuevo</nav>
+      <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Nuevo embarque</h1>
+    </div>
+
+    <ol aria-label="Pasos" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <li><button onClick="{{s.go}}" aria-current="{{s.cur}}" style="{{s.style}}"><span style="{{s.numStyle}}">{{s.num}}</span><span style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px"><span style="font-size: 15px; font-weight: 700">{{s.name}}</span><span style="font-size: 12px; opacity: 0.8">{{s.sub}}</span></span></button></li>
+      </sc-for>
+    </ol>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section style="flex: 3 1 560px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 18px">
+        <sc-if value="{{s1}}" hint-placeholder-val="{{true}}">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700">Cliente y tipo de embarque</h2>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+            <sc-for list="{{types}}" as="t" hint-placeholder-count="6"><button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="{{t.style}}"><span style="font-weight: 700">{{t.name}}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; opacity: 0.85">{{t.prefix}}</span></button></sc-for>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="cl" style="font-size: 13px; font-weight: 600; color: #3B4260">Cliente</label><select id="cl" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"><option>Agroindustrial Cibao SRL</option></select></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="ag" style="font-size: 13px; font-weight: 600; color: #3B4260">Agente de origen</label><select id="ag" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"><option>Shanghai Ocean Link</option></select></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="cq" style="font-size: 13px; font-weight: 600; color: #3B4260">Desde cotización <span style="font-weight: 400; color: #5A6178">(opcional)</span></label><select id="cq" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; font-family: 'IBM Plex Mono', monospace"><option>BXCT-000413</option></select></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="vd" style="font-size: 13px; font-weight: 600; color: #3B4260">Responsable</label><select id="vd" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"><option>Arnaldo Casadiego</option></select></div>
+          </div>
+          <label style="display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid #D3D6CE; border-radius: 10px; cursor: pointer">
+            <input type="checkbox" checked style="width: 20px; height: 20px; margin: 2px 0 0; accent-color: #283F88">
+            <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 600">Lleva gestión aduanal en destino</span><span style="font-size: 13px; color: #5A6178">El agente aduanal asignado verá solo este embarque. Asignado a: Departamento de aduanas.</span></span>
+          </label>
+        </sc-if>
+        <sc-if value="{{s2}}" hint-placeholder-val="{{false}}">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700">Ruta y carga</h2>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="pol" style="font-size: 13px; font-weight: 600; color: #3B4260">Puerto de origen (POL)</label><input id="pol" value="CNSHA · Shanghai" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="pod" style="font-size: 13px; font-weight: 600; color: #3B4260">Puerto de destino (POD)</label><input id="pod" value="DOCAU · Caucedo" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="nv" style="font-size: 13px; font-weight: 600; color: #3B4260">Naviera</label><select id="nv" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"><option>MSC</option></select></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="mo" style="font-size: 13px; font-weight: 600; color: #3B4260">Modalidad</label><select id="mo" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"><option>FCL</option><option>LCL</option></select></div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 13px; font-weight: 600; color: #3B4260">Contenedores</span>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 12px 14px; border: 1px solid #ECEDE8; border-radius: 10px"><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600">1 × 40HC</span><span style="flex: 1; font-size: 13px; color: #5A6178">Peso 21,500 kg · 67 m³</span><button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer">Editar</button></div>
+            <button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer; align-self: flex-start">+ Agregar contenedor</button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="ds" style="font-size: 13px; font-weight: 600; color: #3B4260">Descripción de la mercancía</label><textarea id="ds" rows="3" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; height: auto; padding: 12px 14px">Herramientas manuales y repuestos de ferretería</textarea></div>
+        </sc-if>
+        <sc-if value="{{s3}}" hint-placeholder-val="{{false}}">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700">Fechas y referencias</h2>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="bk" style="font-size: 13px; font-weight: 600; color: #3B4260">Número de booking</label><input id="bk" value="MSC-SHA-88231" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; font-family: 'IBM Plex Mono', monospace"></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="mb" style="font-size: 13px; font-weight: 600; color: #3B4260">MBL (lo emite la naviera)</label><input id="mb" placeholder="Pendiente" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; font-family: 'IBM Plex Mono', monospace"></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="hb" style="font-size: 13px; font-weight: 600; color: #3B4260">HBL</label><input id="hb" value="SOL-HB-2611-04" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; font-family: 'IBM Plex Mono', monospace"></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="font-size: 13px; font-weight: 600; color: #3B4260">Emisor del HBL</span><div style="display: flex; gap: 8px"><button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 15px; cursor: pointer; flex: 1; justify-content: center">Box To Go</button><button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; flex: 1; justify-content: center">Agente de origen</button></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="etd" style="font-size: 13px; font-weight: 600; color: #3B4260">ETD</label><input id="etd" type="date" value="2026-11-30" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="eta" style="font-size: 13px; font-weight: 600; color: #3B4260">ETA</label><input id="eta" type="date" value="2026-12-18" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+          </div>
+        </sc-if>
+        <div style="display: flex; justify-content: space-between; border-top: 1px solid #ECEDE8; padding-top: 16px">
+          <button onClick="{{back}}" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 15px; cursor: pointer">Atrás</button>
+          <button onClick="{{next}}" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer">{{nextLabel}}</button>
+        </div>
+      </section>
+
+      <aside aria-label="Resumen" style="flex: 2 1 300px; min-width: 0; background: #121C44; color: #fff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 12px; color: #A9B2D3; text-transform: uppercase; letter-spacing: 1px">Número que recibirá</span>
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 26px; font-weight: 600">{{prefix}}-000206</span>
+        <div style="border-top: 1px solid #263466; padding-top: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <sc-for list="{{summary}}" as="x" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; gap: 10px"><span style="color: #A9B2D3">{{x.k}}</span><span style="font-weight: 600; text-align: right">{{x.v}}</span></div></sc-for>
+        </div>
+        <span style="font-size: 13px; color: #C8F850">Los datos de la cotización BXCT-000413 ya están cargados.</span>
+      </aside>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { step: 1, ty: 'mi' }; }
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Embarques' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const step = this.state.step;
+    const names = [['Cliente y tipo','Quién y qué servicio'],['Ruta y carga','Puertos, contenedores, peso'],['Fechas y referencias','Booking, BL, ETD y ETA']];
+    const steps = names.map(([name, sub], i) => {
+      const n = i + 1, cur = n === step, done = n < step;
+      return { name, sub, num: done ? '✓' : String(n), cur: cur ? 'step' : 'false', go: () => this.setState({ step: n }),
+        style: 'width:100%;display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:12px;cursor:pointer;text-align:left;' + (cur ? 'background:#283F88;color:#fff;border:1px solid #283F88' : 'background:#fff;color:#0E1430;border:1px solid #E2E4DE'),
+        numStyle: 'width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;' + (cur ? 'background:#C8F850;color:#121C44' : done ? 'background:#EEF6DA;color:#4D6B0B' : 'background:#F2F3F0;color:#3B4260') };
+    });
+    const tlist = [['me','Marítimo export','BXTGME'],['mi','Marítimo import','BXTGMI'],['ae','Aéreo export','BXTGAE'],['ai','Aéreo import','BXTGAI'],['ad','Aduana','BXTA'],['tr','Transporte','BXTT']];
+    const types = tlist.map(([id, name, prefix]) => { const on = this.state.ty === id; return { name, prefix, on: on ? 'true' : 'false', pick: () => this.setState({ ty: id }),
+      style: 'display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:10px;cursor:pointer;text-align:left;font-size:15px;' + (on ? 'background:#283F88;color:#fff;border:1px solid #283F88;box-shadow:inset 0 -3px 0 #97BF27' : 'background:#fff;color:#0E1430;border:1px solid #D3D6CE') }; });
+    const prefix = tlist.find((t) => t[0] === this.state.ty)[2];
+    return { nav, steps, types, prefix, s1: step === 1, s2: step === 2, s3: step === 3,
+      back: () => this.setState({ step: Math.max(1, step - 1) }),
+      next: () => this.setState({ step: Math.min(3, step + 1) }),
+      nextLabel: step === 3 ? 'Crear embarque' : 'Siguiente',
+      summary: [{ k: 'Cliente', v: 'Agroindustrial Cibao' }, { k: 'Servicio', v: tlist.find((t) => t[0] === this.state.ty)[1] }, { k: 'Ruta', v: 'CNSHA → DOCAU' }, { k: 'Carga', v: '1 × 40HC · 21,500 kg' }, { k: 'Aduana en destino', v: 'Sí' }] };
+  }
+
+}
+</script>
+</body>
+</html>

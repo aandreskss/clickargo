@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajustes · Catálogos y prefijos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Ajustes</h1>
+      <nav aria-label="Secciones de ajustes" style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #D3D6CE">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6"><a href="{{t.href}}" style="{{t.style}}">{{t.l}}</a></sc-for>
+      </nav>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section aria-labelledby="t-cat" style="flex: 3 1 600px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid #ECEDE8"><div style="display: flex; flex-direction: column; gap: 4px"><h2 id="t-cat" style="margin: 0; font-size: 17px; font-weight: 700">Categorías de cargo</h2><span style="font-size: 13px; color: #5A6178">Lista fija para que los reportes digan qué cargo deja más margen.</span></div><button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer">+ Categoría</button></div>
+        <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 620px">
+            <thead><tr><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 22px">Categoría</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Grupo</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Moneda usual</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-right: 22px">ITBIS 18%</th></tr></thead>
+            <tbody><sc-for list="{{cats}}" as="c" hint-placeholder-count="10"><tr>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 22px; font-weight: 600">{{c.n}}</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; color: #3B4260">{{c.g}}</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; font-family: 'IBM Plex Mono', monospace">{{c.cur}}</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-right: 22px"><div style="display: flex; align-items: center; gap: 10px"><button role="switch" aria-checked="{{c.on}}" aria-label="Aplica ITBIS" onClick="{{c.toggle}}" style="{{c.sw}}"><span style="{{c.knob}}"></span></button><span style="font-size: 13px; font-weight: 600">{{c.lbl}}</span></div></td>
+            </tr></sc-for></tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside style="flex: 2 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <section aria-labelledby="t-pre" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid #ECEDE8"><h2 id="t-pre" style="margin: 0; font-size: 17px; font-weight: 700">Prefijos de numeración</h2></div>
+          <sc-for list="{{pre}}" as="p" hint-placeholder-count="7">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 22px; border-bottom: 1px solid #ECEDE8">
+              <span style="flex: 1; font-size: 14px; font-weight: 600">{{p.n}}</span>
+              <input aria-label="{{p.n}}" value="{{p.p}}" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; font-family: 'IBM Plex Mono', monospace; width: 110px; height: 36px; font-size: 14px">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #5A6178; width: 120px; text-align: right">sigue {{p.next}}</span>
+            </div>
+          </sc-for>
+        </section>
+        <section style="background: #121C44; color: #fff; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700">Tasa de cambio</h2>
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 22px; font-weight: 600">1 USD = 60.85 DOP</span>
+          <span style="font-size: 13px; color: #A9B2D3">La fija finanzas cada mañana. Cada prefactura guarda la tasa del día en que se creó.</span>
+        </section>
+      </aside>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tax: { 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }; }
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Ajustes' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const tabs = [['Empresa','#'],['Equipo','Equipo.dc.html'],['Catálogos y prefijos','Catalogos.dc.html'],['Integraciones','#'],['Seguridad','#'],['Plan','#']].map(([l, href]) => ({ l, href,
+      style: 'padding:12px 14px;font-size:15px;font-weight:600;margin-bottom:-1px;' + (l === 'Catálogos y prefijos' ? 'color:#283F88;border-bottom:3px solid #283F88' : 'color:#3B4260;border-bottom:3px solid transparent') }));
+    const raw = [['Flete marítimo','Internacional','USD'],['Flete aéreo','Internacional','USD'],['THC origen','Internacional','USD'],['BL fee','Documentación','USD'],['Seguro de carga','Internacional','USD'],['Demurrage','Internacional','USD'],['Gestión aduanal','Aduanas RD','DOP'],['Verificación','Aduanas RD','DOP'],['Contenedor adicional','Aduanas RD','DOP'],['CFS','Documentación RD','DOP'],['DTHC LCL','Documentación RD','DOP'],['FHC LCL','Documentación RD','DOP'],['Tasas aeroportuarias','Aeropuerto RD','DOP']];
+    const cats = raw.map(([n, g, cur], k) => { const on = !!this.state.tax[k]; return { n, g, cur, on: on ? 'true' : 'false', lbl: on ? 'Aplica' : 'Exento',
+      toggle: () => this.setState({ tax: { ...this.state.tax, [k]: on ? 0 : 1 } }),
+      sw: 'width:46px;height:26px;border-radius:13px;border:0;padding:3px;cursor:pointer;display:flex;' + (on ? 'background:#283F88;justify-content:flex-end' : 'background:#C9CDC2;justify-content:flex-start'),
+      knob: 'width:20px;height:20px;border-radius:50%;background:' + (on ? '#C8F850' : '#fff') }; });
+    const pre = [['Cotización','BXCT','BXCT-000414'],['Marítimo export','BXTGME','BXTGME-000234'],['Marítimo import','BXTGMI','BXTGMI-000206'],['Aéreo export','BXTGAE','BXTGAE-000053'],['Aéreo import','BXTGAI','BXTGAI-000082'],['Aduana','BXTA','BXTA-000065'],['Transporte','BXTT','BXTT-000042']].map(([n, p, next]) => ({ n, p, next }));
+    return { nav, tabs, cats, pre };
+  }
+
+}
+</script>
+</body>
+</html>

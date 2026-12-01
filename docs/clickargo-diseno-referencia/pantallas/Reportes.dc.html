@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reportes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Reportes</h1>
+        <p style="margin: 0; font-size: 15px; color: #5A6178">Se ven aquí y se exportan a Google Sheets o XML.</p>
+      </div>
+      <div style="display: flex; gap: 10px"><button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 15px; cursor: pointer">Exportar XML</button><button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer">Abrir en Google Sheets</button></div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <nav aria-label="Reportes" style="flex: 1 1 260px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{reps}}" as="r" hint-placeholder-count="8">
+          <button onClick="{{r.pick}}" aria-current="{{r.cur}}" style="{{r.style}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; opacity: 0.7; width: 18px">{{r.i}}</span><span style="flex: 1; text-align: left">{{r.n}}</span></button>
+        </sc-for>
+      </nav>
+
+      <div style="flex: 3 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700; font-size: 22px; flex: 1 1 240px">{{title}}</h2>
+          <select aria-label="Año" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; width: 120px"><option>2026</option></select>
+          <select aria-label="Servicio" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; width: 200px"><option>Todos los servicios</option></select>
+          <select aria-label="Moneda" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; width: 170px"><option>Todo en USD</option><option>Separado USD / DOP</option></select>
+        </div>
+
+        <section aria-label="Totales" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+          <div style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5A6178; font-weight: 600">Ventas del año</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 600">US$1,276,400</span></div>
+          <div style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5A6178; font-weight: 600">Noviembre</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 600">US$138,920</span></div>
+          <div style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5A6178; font-weight: 600">Margen promedio</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 600; color: #4D6B0B">20.6%</span></div>
+        </section>
+
+        <section aria-label="Ventas por mes" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; gap: 18px; font-size: 13px; color: #3B4260">
+            <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #283F88; margin-right: 6px"></span>Marítimo</span>
+            <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #97BF27; margin-right: 6px"></span>Aéreo</span>
+            <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #9AA6CF; margin-right: 6px"></span>Aduana y transporte</span>
+          </div>
+          <div role="img" aria-label="Ventas mensuales de 2026 por tipo de servicio, de enero a noviembre" style="display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 10px; align-items: end; height: 220px; border-bottom: 1px solid #D3D6CE">
+            <sc-for list="{{bars}}" as="b" hint-placeholder-count="11">
+              <div style="display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 2px">
+                <div style="{{b.c}}"></div><div style="{{b.a}}"></div><div style="{{b.m}}"></div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 10px; font-size: 12px; color: #5A6178; text-align: center">
+            <sc-for list="{{bars}}" as="b" hint-placeholder-count="11"><span>{{b.l}}</span></sc-for>
+          </div>
+        </section>
+
+        <section style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+          <div style="overflow-x: auto">
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px">
+              <thead><tr><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 22px">Mes</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right">Embarques</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right">Venta</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right">Costo</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right; padding-right: 22px">Margen</th></tr></thead>
+              <tbody><sc-for list="{{table}}" as="t" hint-placeholder-count="3"><tr>
+                <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 22px; font-weight: 600">{{t.m}}</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; font-family: 'IBM Plex Mono', monospace">{{t.n}}</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; font-family: 'IBM Plex Mono', monospace">{{t.v}}</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; font-family: 'IBM Plex Mono', monospace; color: #5A6178">{{t.c}}</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; padding-right: 22px; font-family: 'IBM Plex Mono', monospace; color: #4D6B0B; font-weight: 600">{{t.g}}</td>
+              </tr></sc-for></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1220}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { r: 0 }; }
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Reportes' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const names = ['Ventas mensuales','Cuentas por pagar','Cuentas por cobrar por cliente','Ventas y comisiones por vendedor','Importaciones','Exportaciones','Aduanas','Transportes'];
+    const reps = names.map((n, i) => { const on = this.state.r === i; return { n, i: i + 1, cur: on ? 'page' : 'false', pick: () => this.setState({ r: i }),
+      style: 'display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:8px;border:0;cursor:pointer;font-size:15px;font-weight:600;min-height:44px;' + (on ? 'background:#283F88;color:#fff' : 'background:transparent;color:#0E1430') }; });
+    const data = [[62,18,14],[58,20,15],[70,22,16],[66,19,18],[74,24,17],[80,21,19],[77,26,20],[84,25,18],[76,25,21],[84,26,22],[88,28,23]];
+    const mes = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov'];
+    const max = 150;
+    const seg = (v, col, top) => 'height:' + (v / max * 100) + '%;background:' + col + ';' + (top ? 'border-radius:4px 4px 0 0' : '');
+    const bars = data.map(([m, a, c], i) => ({ l: mes[i], c: seg(c, '#9AA6CF', true), a: seg(a, '#97BF27'), m: seg(m, '#283F88') }));
+    return { nav, reps, bars, title: names[this.state.r],
+      table: [{ m: 'Noviembre', n: '38', v: 'US$138,920', c: 'US$110,300', g: '20.6%' }, { m: 'Octubre', n: '41', v: 'US$131,640', c: 'US$104,500', g: '20.6%' }, { m: 'Septiembre', n: '36', v: 'US$121,880', c: 'US$97,010', g: '20.4%' }] };
+  }
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio · ¿Qué hago hoy?</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27; letter-spacing: -0.5px">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-weight: 700; font-size: 15px; letter-spacing: 0.2px">BOXTOGO RD</span>
+        <span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span>
+      </div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10">
+        <a href="{{item.href}}" style="{{item.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{item.d}}"></path></svg>
+          <span style="flex: 1">{{item.label}}</span>
+          <sc-if value="{{item.count}}" hint-placeholder-val="{{false}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; background: #283F88; color: #DDE3F5; border-radius: 10px; padding: 2px 7px">{{item.count}}</span></sc-if>
+        </a>
+      </sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 14px">
+      <div style="border: 1px solid #263466; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 11px; color: #A9B2D3; text-transform: uppercase; letter-spacing: 1.2px">Tasa del día</span>
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px">1 USD = 60.85 DOP</span>
+        <span style="font-size: 12px; color: #A9B2D3">Actualizada 08:00 · Banco Central</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+        <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+        <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+          <span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span>
+          <span style="font-size: 12px; color: #A9B2D3">Dueño</span>
+        </div>
+      </div>
+      <span style="font-size: 11px; color: #7E88AE; padding: 0 8px">Con tecnología ClicKargo</span>
+    </div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 32px; background: #fff; border-bottom: 1px solid #E2E4DE">
+      <label for="q" style="position: absolute; left: -9999px">Buscar</label>
+      <div style="flex: 1 1 320px; display: flex; align-items: center; gap: 10px; background: #F2F3F0; border: 1px solid #E2E4DE; border-radius: 10px; padding: 0 14px; height: 44px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A6178" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input id="q" placeholder="Buscar embarque, BL, contenedor o cliente" style="flex: 1; border: 0; background: transparent; font-family: inherit; font-size: 15px; color: #0E1430; outline: none; min-width: 0">
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #5A6178; border: 1px solid #D3D6CE; border-radius: 6px; padding: 2px 6px">Ctrl K</span>
+      </div>
+      <a href="EmbarqueNuevo.dc.html" style="height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 10px; border: 1px solid #C9CFE3; color: #283F88; font-weight: 600; font-size: 15px">Nuevo embarque</a>
+      <a href="Cotizacion.dc.html" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; background: #283F88; color: #fff; font-weight: 600; font-size: 15px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C8F850" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nueva cotización</a>
+    </header>
+
+    <div style="padding: 32px; display: flex; flex-direction: column; gap: 28px; max-width: 1280px; width: 100%; box-sizing: border-box">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5A6178; text-transform: uppercase; letter-spacing: 1.2px">Viernes 28 nov · Santo Domingo</span>
+          <h1 style="margin: 0; font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -1px">¿Qué hago hoy?</h1>
+          <p style="margin: 0; font-size: 16px; color: #5A6178">6 tareas necesitan tu atención. 2 vencen antes de las 5 p. m.</p>
+        </div>
+        <div role="group" aria-label="Ver tareas de" style="display: flex; background: #fff; border: 1px solid #E2E4DE; border-radius: 10px; padding: 4px">
+          <button style="border: 0; background: #283F88; color: #fff; border-radius: 7px; padding: 8px 14px; font-size: 14px; font-weight: 600">Todo el equipo</button>
+          <button style="border: 0; background: transparent; color: #3B4260; border-radius: 7px; padding: 8px 14px; font-size: 14px; font-weight: 600">Solo mías</button>
+        </div>
+      </div>
+
+      <section aria-label="Resumen" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+          <div style="background: #fff; border: 1px solid #E2E4DE; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; min-width: 0">
+            <span style="font-size: 13px; color: #5A6178; font-weight: 600">{{k.label}}</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 30px; font-weight: 600; letter-spacing: -1px">{{k.value}}</span>
+            <span style="font-size: 13px; color: #3B4260">{{k.note}}</span>
+          </div>
+        </sc-for>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+        <section aria-labelledby="t-acc" style="flex: 3 1 560px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid #ECEDE8">
+            <h2 id="t-acc" style="margin: 0; font-size: 18px; font-weight: 700">Requiere acción</h2>
+            <a href="#" style="font-size: 14px; font-weight: 600">Ver todas</a>
+          </div>
+          <sc-for list="{{tasks}}" as="t" hint-placeholder-count="6">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px 22px; border-bottom: 1px solid #ECEDE8">
+              <span style="{{t.tagStyle}}">{{t.tag}}</span>
+              <div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+                <span style="font-size: 15px; font-weight: 600">{{t.title}}</span>
+                <span style="font-size: 13px; color: #5A6178"><span style="font-family: 'IBM Plex Mono', monospace; color: #283F88; font-weight: 500">{{t.ref}}</span> · {{t.detail}}</span>
+              </div>
+              <span style="font-size: 13px; color: #3B4260; font-weight: 600; min-width: 92px">{{t.when}}</span>
+              <a href="#" style="height: 36px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 8px; background: #EEF1F9; color: #283F88; font-size: 14px; font-weight: 600">{{t.action}}</a>
+            </div>
+          </sc-for>
+        </section>
+
+        <div style="flex: 2 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+          <section aria-labelledby="t-mar" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; gap: 18px">
+            <div style="display: flex; align-items: center; justify-content: space-between">
+              <h2 id="t-mar" style="margin: 0; font-size: 18px; font-weight: 700">En el mar y en el aire</h2>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5A6178">18 activos</span>
+            </div>
+            <sc-for list="{{voyages}}" as="v" hint-placeholder-count="4">
+              <div style="display: flex; flex-direction: column; gap: 8px">
+                <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px">
+                  <span style="font-family: 'IBM Plex Mono', monospace; color: #283F88; font-weight: 500">{{v.ref}}</span>
+                  <span style="color: #5A6178">{{v.client}}</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; width: 52px">{{v.pol}}</span>
+                  <div style="flex: 1; height: 6px; background: #E8EBE2; border-radius: 3px; position: relative">
+                    <div style="{{v.bar}}"></div>
+                    <div style="{{v.dot}}"></div>
+                  </div>
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; width: 52px; text-align: right">{{v.pod}}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5A6178">
+                  <span>{{v.carrier}}</span><span>ETA {{v.eta}}</span>
+                </div>
+              </div>
+            </sc-for>
+          </section>
+
+          <section aria-labelledby="t-sem" style="background: #121C44; color: #fff; border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px">
+            <h2 id="t-sem" style="margin: 0; font-size: 18px; font-weight: 700">Llegadas de la semana</h2>
+            <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+              <sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+                <div style="{{d.style}}">
+                  <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8">{{d.day}}</span>
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600">{{d.n}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <span style="font-size: 13px; color: #A9B2D3">Martes: 3 contenedores en Caucedo con verificación programada.</span>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const navBase = 'display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const nav = [
+      ['Inicio','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',0,true],
+      ['Clientes','M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8',0],
+      ['Cotizaciones','M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',5],
+      ['Embarques','M3 7h13v10H3zM16 10h4l1 3v4h-5M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',0],
+      ['Masters','M4 6h16M4 12h16M4 18h10',0],
+      ['Aduana','M12 3l8 4v5c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V7zM9 12l2 2 4-4',2],
+      ['Almacenaje','M3 9l9-5 9 5v11H3zM8 20v-7h8v7',0],
+      ['Facturación','M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',0],
+      ['Reportes','M4 20V10M10 20V4M16 20v-7M22 20H2',0],
+      ['Ajustes','M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',0]
+    ];
+    const F = {"Inicio": "Main", "Clientes": "Clientes", "Cotizaciones": "Cotizaciones", "Embarques": "Embarques", "Masters": "Masters", "Aduana": "Aduana", "Almacenaje": "Almacenaje", "Facturación": "Facturacion", "Reportes": "Reportes", "Ajustes": "Equipo"};
+    return {
+      nav: nav.map(([label,d,count,active]) => ({ label, d, count: count || false, href: F[label] + '.dc.html',
+        style: navBase + (active ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') })),
+      kpis: [
+        { label: 'Embarques activos', value: '42', note: '18 en tránsito · 9 en aduana' },
+        { label: 'Llegan esta semana', value: '11', note: '7 marítimos · 4 aéreos' },
+        { label: 'Cotizaciones abiertas', value: '5', note: '2 sin respuesta hace +3 días' },
+        { label: 'Por prefacturar', value: 'US$18,450', note: 'y RD$312,600 en 6 embarques' }
+      ],
+      tasks: [
+        this.task('Vence hoy','red','Corte de documentos a las 4:00 p. m.','BXTGME-000231','Agroindustrial Cibao · Caucedo → Rotterdam','Hoy 16:00','Enviar instrucciones'),
+        this.task('Vence hoy','red','Entregar VGM a la naviera','BXTGME-000229','Textiles del Este · 2 × 40HC','Hoy 17:00','Registrar VGM'),
+        this.task('Aduana','amber','Verificación lista: solicitar IGRA','BXTGMI-000198','Ferretería Ozama · Haina','Desde ayer','Registrar IGRA'),
+        this.task('Atrasado','amber','ETA vencida sin aviso de llegada','BXTGAI-000077','Clínica Arroyo Hondo · MIA → SDQ','2 días','Actualizar'),
+        this.task('Almacén','blue','Terminan los días libres en Antillean','BXTGMI-000187','Muebles Bávaro · 210 ft³','En 3 días','Avisar al cliente'),
+        this.task('Ventas','blue','Cotización sin respuesta','BXCT-000412','Importadora Santiago · aéreo import','5 días','Dar seguimiento')
+      ],
+      voyages: [
+        this.voy('BXTGME-000224','Agroindustrial Cibao','DOCAU','NLRTM',0.62,'MSC Aurora · 2 × 40HC','12 dic'),
+        this.voy('BXTGMI-000201','Ferretería Ozama','CNSHA','DOHAI',0.84,'CMA CGM Lyra · 1 × 20GP','2 dic'),
+        this.voy('BXTGAI-000081','Clínica Arroyo Hondo','MIA','SDQ',0.35,'Copa Cargo · 3 bultos','29 nov'),
+        this.voy('BXTGMI-000205','Muebles Bávaro','USMIA','DOCAU',0.18,'Crowley · LCL 12 m³','5 dic')
+      ],
+      week: [['Lun',2],['Mar',5,true],['Mié',1],['Jue',0],['Vie',3],['Sáb',0],['Dom',0]].map(([day,n,peak]) => ({ day, n,
+        style: 'display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border-radius:8px;' + (peak ? 'background:#97BF27;color:#121C44;' : n ? 'background:#263466;' : 'background:transparent;border:1px solid #263466;color:#7E88AE;') }))
+    };
+  }
+  task(tag, tone, title, ref, detail, when, action) {
+    const tones = { red: ['#FDECEA','#A61B10'], amber: ['#FDF1DC','#8A4B05'], blue: ['#EEF1F9','#283F88'] };
+    const [bg, fg] = tones[tone];
+    return { tag, title, ref, detail, when, action,
+      tagStyle: 'font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;padding:5px 10px;border-radius:6px;width:84px;text-align:center;background:' + bg + ';color:' + fg };
+  }
+  voy(ref, client, pol, pod, p, carrier, eta) {
+    const pct = Math.round(p * 100) + '%';
+    return { ref, client, pol, pod, carrier, eta,
+      bar: 'position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#283F88;width:' + pct,
+      dot: 'position:absolute;top:-4px;width:14px;height:14px;border-radius:50%;background:#C8F850;border:2px solid #283F88;box-sizing:border-box;margin-left:-7px;left:' + pct };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajustes · Equipo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Ajustes</h1>
+      <nav aria-label="Secciones de ajustes" style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #D3D6CE">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6"><a href="{{t.href}}" style="{{t.style}}">{{t.l}}</a></sc-for>
+      </nav>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section aria-labelledby="t-eq" style="flex: 3 1 640px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid #ECEDE8"><h2 id="t-eq" style="margin: 0; font-size: 17px; font-weight: 700">Equipo · 8 de 10 usuarios</h2><span style="font-size: 13px; color: #5A6178">MFA obligatoria para dueño y administradores</span></div>
+        <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 820px">
+            <thead><tr><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 22px">Persona</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Rol</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Ve costos</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">MFA</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Último acceso</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-right: 22px"></th></tr></thead>
+            <tbody><sc-for list="{{users}}" as="u" hint-placeholder-count="8"><tr>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 22px"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 34px; height: 34px; border-radius: 50%; background: #EEF1F9; color: #283F88; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none">{{u.i}}</span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{u.n}}</span><span style="font-size: 12px; color: #5A6178">{{u.e}}</span></div></div></td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><select aria-label="Rol" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; height: 36px; width: 170px; font-size: 14px"><option>{{u.r}}</option></select></td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><button role="switch" aria-checked="{{u.costOn}}" aria-label="Ve costos" onClick="{{u.toggle}}" style="{{u.sw}}"><span style="{{u.knob}}"></span></button></td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><span style="{{u.mfaStyle}}">{{u.mfa}}</span></td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; color: #3B4260">{{u.last}}</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-right: 22px; text-align: right"><button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer; background: transparent">Más</button></td>
+            </tr></sc-for></tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <section aria-labelledby="t-in" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+          <h2 id="t-in" style="margin: 0; font-size: 17px; font-weight: 700">Invitar a alguien</h2>
+          <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="ie" style="font-size: 13px; font-weight: 600; color: #3B4260">Correo</label><input id="ie" placeholder="nombre@boxtogorepdom.com" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+          <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="ir" style="font-size: 13px; font-weight: 600; color: #3B4260">Rol</label><select id="ir" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"><option>Operaciones</option><option>Finanzas</option><option>Ventas</option><option>Agente aduanal</option><option>Administrador</option><option>Solo lectura</option></select></div>
+          <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #283F88">Puede ver costos y margen</label>
+          <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; justify-content: center">Enviar invitación</button>
+          <span style="font-size: 13px; color: #5A6178">El enlace vence en 48 horas y sirve una sola vez.</span>
+        </section>
+        <section style="background: #121C44; color: #fff; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700">Qué puede hacer cada rol</h2>
+          <sc-for list="{{roles}}" as="r" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; color: #C8F850; font-size: 14px">{{r.n}}</span><span style="font-size: 13px; color: #C7CDE4">{{r.d}}</span></div></sc-for>
+        </section>
+      </aside>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { cost: { 0: true, 1: true, 3: true } }; }
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Ajustes' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const tabs = [['Empresa','#'],['Equipo','Equipo.dc.html'],['Catálogos y prefijos','Catalogos.dc.html'],['Integraciones','#'],['Seguridad','#'],['Plan','#']].map(([l, href]) => ({ l, href,
+      style: 'padding:12px 14px;font-size:15px;font-weight:600;margin-bottom:-1px;' + (l === 'Equipo' ? 'color:#283F88;border-bottom:3px solid #283F88' : 'color:#3B4260;border-bottom:3px solid transparent') }));
+    const raw = [['AC','Arnaldo Casadiego','aandreskss@gmail.com','Dueño','Activa','Ahora'],['MR','Mariela Rosario','finanzas@boxtogo','Finanzas','Activa','Hoy 9:14'],['JP','José Pimentel','operaciones1@boxtogo','Operaciones','Activa','Hoy 10:02'],['LS','Laura Sánchez','admin@boxtogo','Administrador','Activa','Ayer'],['KM','Kelvin Matos','operaciones2@boxtogo','Operaciones','Pendiente','Hace 2 días'],['DV','Daniel Vargas','ventas@boxtogo','Ventas','—','Hoy 8:40'],['RC','Rosa Cuevas','aduanas@boxtogo','Agente aduanal','—','Ayer'],['GT','Gabriel Tejeda','almacen@boxtogo','Solo lectura','—','Hace 1 semana']];
+    const users = raw.map(([i, n, e, r, mfa, last], k) => { const on = !!this.state.cost[k]; return { i, n, e, r, mfa, last, costOn: on ? 'true' : 'false',
+      toggle: () => this.setState({ cost: { ...this.state.cost, [k]: !on } }),
+      sw: 'width:46px;height:26px;border-radius:13px;border:0;padding:3px;cursor:pointer;display:flex;' + (on ? 'background:#283F88;justify-content:flex-end' : 'background:#C9CDC2;justify-content:flex-start'),
+      knob: 'width:20px;height:20px;border-radius:50%;background:' + (on ? '#C8F850' : '#fff'),
+      mfaStyle: 'font-size:12px;font-weight:700;padding:4px 9px;border-radius:6px;' + (mfa === 'Activa' ? 'background:#EEF6DA;color:#4D6B0B' : mfa === 'Pendiente' ? 'background:#FDECEA;color:#A61B10' : 'background:#F2F3F0;color:#5A6178') }; });
+    return { nav, tabs, users,
+      roles: [{ n: 'Dueño y administrador', d: 'Todo, incluido equipo, ajustes y anular prefacturas.' }, { n: 'Operaciones', d: 'Clientes, cotizaciones, embarques, masters y documentos.' }, { n: 'Finanzas', d: 'Cargos, prefacturas, ADM Cloud y reportes financieros.' }, { n: 'Agente aduanal', d: 'Solo los embarques con gestión aduanal que tiene asignados.' }] };
+  }
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Almacenaje</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Almacenaje</h1>
+        <p style="margin: 0; font-size: 15px; color: #5A6178">7 estadías abiertas en 3 almacenes · costo acumulado US$2,184.50</p>
+      </div>
+      <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer">Registrar entrada</button>
+    </div>
+
+    <section aria-label="Almacenes" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{wh}}" as="w" hint-placeholder-count="3">
+        <div style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 17px; font-weight: 700">{{w.n}}</h2><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; background: #EEF1F9; color: #283F88; border-radius: 10px; padding: 2px 8px">{{w.open}} abiertas</span></div>
+          <span style="font-size: 13px; color: #5A6178">{{w.where}}</span>
+          <div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #ECEDE8; padding-top: 10px">
+            <span style="font-size: 14px; font-weight: 600">{{w.free}}</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #3B4260">{{w.rate}}</span>
+          </div>
+        </div>
+      </sc-for>
+    </section>
+
+    <section aria-labelledby="t-es" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid #ECEDE8"><h2 id="t-es" style="margin: 0; font-size: 17px; font-weight: 700">Estadías abiertas</h2><span style="font-size: 13px; color: #5A6178">Ordenadas por fin de días libres</span></div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 980px">
+          <thead><tr><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 22px">Embarque</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Almacén</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Mercancía</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; width: 220px">Días libres</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right">Acumulado</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-right: 22px"></th></tr></thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><tr>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 22px"><div style="display: flex; flex-direction: column; gap: 2px"><a href="Embarque.dc.html" style="font-family: 'IBM Plex Mono', monospace; font-weight: 600">{{r.ref}}</a><span style="font-size: 12px; color: #5A6178">{{r.c}}</span></div></td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; font-weight: 600">{{r.w}}</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><div style="display: flex; flex-direction: column; gap: 2px"><span>{{r.goods}}</span><span style="font-size: 12px; color: #5A6178">Entró {{r.in}}</span></div></td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 8px; border-radius: 4px; background: #E8EBE2; overflow: hidden"><div style="{{r.bar}}"></div></div><span style="{{r.lblStyle}}">{{r.lbl}}</span></div></td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; font-family: 'IBM Plex Mono', monospace; font-weight: 600">{{r.cost}}</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-right: 22px; text-align: right"><button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer">Salida parcial</button></td>
+            </tr></sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-sp" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="t-sp" style="margin: 0; font-size: 17px; font-weight: 700">Últimas salidas parciales</h2>
+      <sc-for list="{{outs}}" as="o" hint-placeholder-count="2">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 12px 14px; border: 1px solid #ECEDE8; border-radius: 10px; font-size: 14px">
+          <span><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: #283F88">{{o.ref}}</span> · {{o.d}}</span>
+          <span style="font-weight: 600">{{o.q}}</span>
+          <span style="color: #5A6178">Quedan {{o.left}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Almacenaje' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const row = (ref, c, w, goods, inn, used, free, cost) => {
+      const over = used > free, p = free ? Math.min(100, Math.round(used / free * 100)) : 100;
+      const color = over || !free ? '#B42318' : p >= 85 ? '#C77700' : '#283F88';
+      return { ref, c, w, goods, in: inn, cost,
+        bar: 'height:8px;border-radius:4px;background:' + color + ';width:' + p + '%',
+        lbl: !free ? 'Sin días libres · cobra desde el día 1' : over ? (used - free) + ' días cobrando' : (free - used) + ' de ' + free + ' días libres restantes',
+        lblStyle: 'font-size:12px;font-weight:600;color:' + (over || !free ? '#A61B10' : p >= 85 ? '#8A4B05' : '#3B4260') };
+    };
+    return { nav,
+      wh: [
+        { n: 'Antillean', where: 'Miami, FL → RD · origen', free: '30 días libres', rate: 'luego US$0.50 por ft³ por día', open: 3 },
+        { n: 'Rodemsa', where: 'Santo Domingo · destino', free: 'Sin días libres', rate: 'por pallet o m² al mes', open: 2 },
+        { n: 'Global Storage', where: 'Santo Domingo · destino', free: 'Sin días libres', rate: 'por pallet o m² al mes', open: 2 }
+      ],
+      rows: [
+        row('BXTGMI-000187','Muebles Bávaro','Antillean','210 ft³ · muebles','31 oct',27,30,'US$0.00'),
+        row('BXTGMI-000180','Importadora Santiago','Antillean','96 ft³ · electrodomésticos','15 oct',44,30,'US$672.00'),
+        row('BXTGMI-000192','Clínica Arroyo Hondo','Antillean','40 ft³ · insumos','12 nov',16,30,'US$0.00'),
+        row('BXTGMI-000176','Ferretería Ozama','Rodemsa','6 pallets','4 nov',24,0,'RD$38,400.00'),
+        row('BXTGMI-000171','Agroindustrial Cibao','Global Storage','42 m²','1 nov',27,0,'RD$52,920.00')
+      ],
+      outs: [{ ref: 'BXTGMI-000176', d: '26 nov', q: 'Retiró 4 pallets', left: '6 pallets' }, { ref: 'BXTGMI-000180', d: '20 nov', q: 'Retiró 30 ft³', left: '96 ft³' }]
+    };
+  }
+
+}
+</script>
+</body>
+</html>

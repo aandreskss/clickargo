@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Masters</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Masters</h1>
+        <p style="margin: 0; font-size: 15px; color: #5A6178">BL y guías master que agrupan varios embarques (houses).</p>
+      </div>
+      <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer">Nuevo master</button>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section aria-label="Lista de masters" style="flex: 1 1 300px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+        <div style="padding: 14px; border-bottom: 1px solid #ECEDE8"><input aria-label="Buscar master" placeholder="MBL, MAWB o buque" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+        <sc-for list="{{list}}" as="m" hint-placeholder-count="5">
+          <a href="#" style="{{m.style}}">
+            <div style="display: flex; justify-content: space-between"><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px">{{m.n}}</span><span style="font-size: 12px; font-weight: 700">{{m.mode}}</span></div>
+            <span style="font-size: 13px">{{m.v}}</span>
+            <span style="font-size: 12px; opacity: 0.8">{{m.h}}</span>
+          </a>
+        </sc-for>
+      </section>
+
+      <div style="flex: 3 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+        <section style="background: #121C44; color: #fff; border-radius: 14px; padding: 22px 24px; display: flex; flex-direction: column; gap: 18px">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px">
+            <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #A9B2D3; text-transform: uppercase; letter-spacing: 1px">MBL · emitido por MSC</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 26px; font-weight: 600">MEDUSH882310</span></div>
+            <div style="display: flex; gap: 8px; align-items: center"><span style="font-size: 12px; font-weight: 700; color: #121C44; background: #C8F850; padding: 5px 10px; border-radius: 6px">Tracking automático</span><span style="font-size: 12px; color: #A9B2D3">actualizado hace 2 h</span></div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; border-top: 1px solid #263466; padding-top: 16px">
+            <sc-for list="{{facts}}" as="f" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-size: 11px; color: #A9B2D3; text-transform: uppercase; letter-spacing: 1px">{{f.k}}</span><span style="font-size: 15px; font-weight: 600">{{f.v}}</span></div></sc-for>
+          </div>
+        </section>
+
+        <section aria-labelledby="t-h" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid #ECEDE8"><h2 id="t-h" style="margin: 0; font-size: 17px; font-weight: 700">Houses en este master</h2><button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer">+ Agregar embarque</button></div>
+          <div style="overflow-x: auto">
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 700px">
+              <thead><tr><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 22px">HBL</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Embarque</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Cliente</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Emisor</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right">Peso (kg)</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right; padding-right: 22px">Volumen</th></tr></thead>
+              <tbody>
+                <sc-for list="{{houses}}" as="h" hint-placeholder-count="3"><tr>
+                  <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 22px; font-family: 'IBM Plex Mono', monospace">{{h.hbl}}</td>
+                  <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><a href="Embarque.dc.html" style="font-family: 'IBM Plex Mono', monospace">{{h.ref}}</a></td>
+                  <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; font-weight: 600">{{h.c}}</td>
+                  <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle">{{h.e}}</td>
+                  <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; font-family: 'IBM Plex Mono', monospace">{{h.kg}}</td>
+                  <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; padding-right: 22px; font-family: 'IBM Plex Mono', monospace">{{h.m3}}</td>
+                </tr></sc-for>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="t-ev" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; gap: 4px">
+          <h2 id="t-ev" style="margin: 0; font-size: 17px; font-weight: 700; margin-bottom: 10px">Eventos de la naviera</h2>
+          <sc-for list="{{events}}" as="e" hint-placeholder-count="4">
+            <div style="display: flex; gap: 14px; align-items: flex-start; padding: 8px 0">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5A6178; width: 110px; flex: none">{{e.d}}</span>
+              <span style="{{e.dot}}"></span>
+              <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 14px">{{e.t}}</span><span style="font-size: 13px; color: #5A6178">{{e.s}}</span></div>
+            </div>
+          </sc-for>
+          <div style="margin-top: 10px; padding: 12px 14px; background: #EEF6DA; border-radius: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center">
+            <span style="font-size: 14px; color: #2F4407; font-weight: 600">Sugerencia: mover los 3 houses a "En tránsito".</span>
+            <button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer; background: #fff">Aplicar a los 3</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Masters' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const list = [['MEDUSH882310','Marítimo','MSC Aurora · 448W','3 houses · CNSHA → DOCAU',true],['CMDU4471902','Marítimo','CMA CGM Lyra','2 houses · CNNGB → DOHAI'],['230-88214410','Aéreo','Copa CM 0441','4 houses · MIA → SDQ'],['MAEU0019823','Marítimo','Maersk Kalmar','1 house · DOCAU → ESVLC'],['045-22019844','Aéreo','American AA 3022','2 houses · SDQ → MIA']].map(([n, mode, v, h, on]) => ({ n, mode, v, h,
+      style: 'display:flex;flex-direction:column;gap:4px;padding:14px 18px;border-bottom:1px solid #ECEDE8;' + (on ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850' : 'color:#0E1430') }));
+    return { nav, list,
+      facts: [{ k: 'Buque / viaje', v: 'MSC Aurora · 448W' }, { k: 'Ruta', v: 'CNSHA → DOCAU' }, { k: 'ETD', v: '8 nov 2026' }, { k: 'ETA', v: '2 dic 2026' }],
+      houses: [
+        { hbl: 'SOL-HB-2611-02', ref: 'BXTGMI-000201', c: 'Ferretería Ozama', e: 'Agente de origen', kg: '9,840', m3: '28.0 m³' },
+        { hbl: 'SOL-HB-2611-03', ref: 'BXTGMI-000202', c: 'Importadora Santiago', e: 'Agente de origen', kg: '6,120', m3: '19.5 m³' },
+        { hbl: 'BTG-SHA-2611', ref: 'BXTGMI-000203', c: 'Muebles Bávaro', e: 'Box To Go', kg: '4,380', m3: '17.2 m³' }
+      ],
+      events: [['27/11 14:20','Trasbordo cargado','Kingston, JM · MSC Aurora',2],['21/11 09:05','Descargado para trasbordo','Kingston, JM',2],['08/11 22:40','Zarpó','Shanghai, CN',2],['06/11 11:10','Cargado a bordo','Shanghai, CN',2]].map(([d, t, s]) => ({ d, t, s,
+        dot: 'width:10px;height:10px;border-radius:50%;background:#283F88;margin-top:5px;flex:none' }))
+    };
+  }
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Superadmin · Empresas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0; display: flex; flex-direction: column">
+  <header style="background: #121C44; color: #fff; padding: 0 32px; min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 12px"><span style="font-weight: 800; font-size: 20px; letter-spacing: -0.3px">ClicKargo</span><span style="font-size: 12px; font-weight: 700; color: #121C44; background: #C8F850; padding: 3px 8px; border-radius: 5px">SUPERADMIN</span></div>
+    <span style="font-size: 14px; color: #C7CDE4">aandreskss@gmail.com · MFA activa</span>
+  </header>
+  <main style="padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 24px; max-width: 1280px; width: 100%; box-sizing: border-box; margin: 0 auto">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Empresas</h1><p style="margin: 0; font-size: 15px; color: #5A6178">1 empresa activa en prueba · producción en clickargo.com</p></div>
+    </div>
+
+    <section aria-label="Estado de la plataforma" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+      <sc-for list="{{health}}" as="h" hint-placeholder-count="4">
+        <div style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0">
+          <div style="display: flex; align-items: center; gap: 8px"><span style="{{h.dot}}"></span><span style="font-size: 14px; font-weight: 700">{{h.n}}</span></div>
+          <span style="font-size: 13px; color: #5A6178">{{h.d}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section aria-labelledby="t-em" style="flex: 3 1 600px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid #ECEDE8"><h2 id="t-em" style="margin: 0; font-size: 17px; font-weight: 700">Empresas</h2></div>
+        <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px">
+            <thead><tr><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 22px">Empresa</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Dirección</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">País</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Plan</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Usuarios</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-right: 22px">Estado</th></tr></thead>
+            <tbody><tr>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 22px; font-weight: 700">BOXTOGO RD SRL</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #283F88">boxtogo.clickargo.com</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle">RD</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle">Starter</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; font-family: 'IBM Plex Mono', monospace">8 / 10</td>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-right: 22px"><span style="font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 6px; background: #FDF1DC; color: #8A4B05">Prueba · 21 días</span></td>
+            </tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside aria-labelledby="t-new" style="flex: 2 1 340px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+        <h2 id="t-new" style="margin: 0; font-size: 17px; font-weight: 700">Nueva empresa</h2>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="nn" style="font-size: 13px; font-weight: 600; color: #3B4260">Nombre</label><input id="nn" placeholder="Nombre comercial" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="ns" style="font-size: 13px; font-weight: 600; color: #3B4260">Subdominio</label><div style="display: flex; align-items: center; gap: 6px"><input id="ns" placeholder="miempresa" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; font-family: 'IBM Plex Mono', monospace"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #5A6178; white-space: nowrap">.clickargo.com</span></div></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="np" style="font-size: 13px; font-weight: 600; color: #3B4260">País</label><select id="np" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"><option>República Dominicana</option></select></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="no" style="font-size: 13px; font-weight: 600; color: #3B4260">Correo del dueño</label><input id="no" type="email" placeholder="dueño@empresa.com" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+        <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; justify-content: center">Crear empresa e invitar al dueño</button>
+        <span style="font-size: 13px; color: #5A6178">Se crean sus etapas, prefijos y catálogos base automáticamente.</span>
+      </aside>
+    </div>
+  </main>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dot = (ok) => 'width:10px;height:10px;border-radius:50%;flex:none;background:' + (ok === 2 ? '#97BF27' : ok === 1 ? '#E9B949' : '#E86A5A');
+    return { health: [
+      { n: 'Base de datos', d: 'Migraciones al día con el repositorio', dot: dot(2) },
+      { n: 'Seguridad', d: 'Asesor de Supabase sin errores', dot: dot(2) },
+      { n: 'Correos', d: '0 en cola · último envío hace 4 min', dot: dot(2) },
+      { n: 'Tracking', d: 'Modo manual · falta clave del proveedor', dot: dot(1) }
+    ].map((h) => ({ ...h })) };
+  }
+
+}
+</script>
+</body>
+</html>

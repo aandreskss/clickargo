@@ -3,6 +3,7 @@ import { z } from "zod";
 export const CostSheetLineSchema = z.object({
   cost_sheet_id:    z.string().uuid(),
   line_type:        z.enum(["expense", "financial_cost", "referral"]).default("expense"),
+  cost_type:        z.enum(["estimated", "real"]).default("real"),
   charge_type_code: z.string().nullable().optional(),
   description:      z.string().min(1, "La descripción es obligatoria").max(300),
   vendor_account_id: z.string().uuid().nullable().optional(),
@@ -97,6 +98,17 @@ export const RemoveAdminChargeSchema = z.object({
   id:          z.string().uuid(),  // cost_sheet_lines.id
   shipment_id: z.string().uuid(),
   reason:      z.string().min(1, "El motivo es obligatorio."),
+});
+
+// N2 — Hoja de costos en cotizaciones (costos estimados)
+
+export const CreateQuoteCostSheetSchema = z.object({
+  quote_id: z.string().uuid(),
+});
+
+export const DeleteQuoteCostSheetLineSchema = z.object({
+  id:       z.string().uuid(),
+  quote_id: z.string().uuid(),
 });
 
 export type CostSheetLineInput  = z.infer<typeof CostSheetLineSchema>;

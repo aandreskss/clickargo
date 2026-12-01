@@ -1,4 +1,4 @@
-﻿import { notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
   Badge, Button, Card, EmptyState, Field, Notice, Table, Tabs, Td, Tr,
@@ -48,7 +48,9 @@ export default async function FichaEmbarque({
   const { slug, id } = await params;
   const { ok, error, tab = "resumen", tracking_token } = await searchParams;
   const base = await tenantBase();
-  const activeTab = ["resumen","carga","tramites","cargos","costos","almacenaje","documentos","historial","tracking"].includes(tab) ? tab : "resumen";
+  // "costos" era un tab separado; ahora está integrado en "cargos"
+  const normalizedTab = tab === "costos" ? "cargos" : tab;
+  const activeTab = ["resumen","carga","tramites","cargos","almacenaje","documentos","historial","tracking"].includes(normalizedTab) ? normalizedTab : "resumen";
   const okMsg    = decode(ok);
   const errorMsg = decode(error);
 
@@ -335,8 +337,7 @@ export default async function FichaEmbarque({
     { value: "resumen",    label: "Resumen",             href: `${baseUrl}?tab=resumen`    },
     { value: "carga",      label: "Carga y contenedores", href: `${baseUrl}?tab=carga`      },
     { value: "tramites",   label: "Trámites",            href: `${baseUrl}?tab=tramites`   },
-    { value: "cargos",     label: "Cargos",              href: `${baseUrl}?tab=cargos`     },
-    ...(canSeeCosts ? [{ value: "costos", label: "Costos", href: `${baseUrl}?tab=costos` }] : []),
+    { value: "cargos",     label: "Cargos y Costos",     href: `${baseUrl}?tab=cargos`     },
     { value: "almacenaje", label: "Almacenaje",          href: `${baseUrl}?tab=almacenaje` },
     { value: "documentos", label: "Documentos",          href: `${baseUrl}?tab=documentos` },
     { value: "historial",  label: "Historial",           href: `${baseUrl}?tab=historial`  },
@@ -1172,6 +1173,428 @@ export default async function FichaEmbarque({
               />
             </Card>
           )}
+
+          {/* ── Hoja de costos (gated en can_see_costs) ── */}
+          {canSeeCosts && (
+            <div className="space-y-4">
+              <div className="border-t border-[var(--color-border)] pt-2">
+                <h2 className="text-lg font-semibold text-[var(--color-text)]">Hoja de costos</h2>
+              </div>
+
+              {!costSheet && (
+                <Card>
+                  <p className="mb-4 text-sm text-[var(--color-text-muted)]">
+                    Aún no hay una hoja de costos para este embarque. Crea una para registrar gastos y calcular la ganancia.
+                  </p>
+                  <form action={createOrGetCostSheet}>
+                    <input type="hidden" name="shipment_id" value={id} />
+                    <Button type="submit">Crear hoja de costos</Button>
+                  </form>
+                </Card>
+              )}
+
+              {costSheet && (() => {
+                const saleLines    = (charges ?? []).map((c) => ({
+                  qty:        Number(c.quantity),
+                  unit_price: Number(c.unit_price),
+                  currency:   c.currency as "USD" | "DOP",
+                }));
+                const expenseLines = (costSheetLines ?? []).map((l) => ({
+                  qty:       Number(l.qty),
+                  unit_cost: Number(l.unit_cost),
+                  currency:  l.currency as "USD" | "DOP",
+                  rule_ref:  l.rule_ref ?? undefined,
+                }));
+                const exchangeRate = (ship as { exchange_rate?: number }).exchange_rate ?? 1;
+                const profit = calcProfit(saleLines, [], expenseLines, exchangeRate);
+
+                const reimLines = (reimbursables ?? []).map((r) => ({
+                  reimbursable_type: r.reimbursable_type as "deposit_received" | "payment_on_behalf",
+                  amount:   Number(r.amount),
+                  currency: r.currency as "USD" | "DOP",
+                }));
+                const reimBalance = calcReimbursableBalance(reimLines, exchangeRate);
+
+                const sheetDraft     = costSheet.status === "draft" || costSheet.status === "returned";
+                const canManageCosts = membership?.can_see_costs && ["owner","admin","manager","finance"].includes(membership?.role ?? "");
+                const canCloseCosts  = membership?.can_see_costs && ["owner","admin"].includes(membership?.role ?? "");
+
+                return (
+                  <>
+                    {/* Resumen de ganancia */}
+                    <Card>
+                      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <h3 className="font-semibold text-[var(--color-text)]">Resumen de ganancia</h3>
+                        <div className="flex items-center gap-2">
+                          {costSheet.status === "draft"            && <Badge color="default">Borrador</Badge>}
+                          {costSheet.status === "pending_approval" && <Badge color="warning">Pendiente de aprobación</Badge>}
+                          {costSheet.status === "closed"           && <Badge color="success">Cerrada</Badge>}
+                          {costSheet.status === "returned"         && <Badge color="danger">Devuelta</Badge>}
+                        </div>
+                      </div>
+
+                      <div className="p-4 space-y-1 text-sm rounded-[var(--radius)] border border-[var(--color-border)] mb-4">
+                        <div className="flex justify-between">
+                          <span className="text-[var(--color-text-muted)]">Venta total</span>
+                          <span>{fmtMoney(profit.sale_usd)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[var(--color-text-muted)]">Costos directos</span>
+                          <span>-{fmtMoney(profit.cost_usd - profit.admin_charge_usd)}</span>
+                        </div>
+                        {profit.admin_charge_usd > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-[var(--color-text-muted)]">Cargo administrativo</span>
+                            <span>-{fmtMoney(profit.admin_charge_usd)}</span>
+                          </div>
+                        )}
+                        <div className="border-t border-[var(--color-border)] pt-1 mt-1 space-y-1">
+                          <div className="flex justify-between font-medium">
+                            <span>Ganancia empresa</span>
+                            <span className={profit.profit_company_usd >= 0 ? "text-[var(--color-success-text)]" : "text-[var(--color-danger)]"}>
+                              {fmtMoney(profit.profit_company_usd)}
+                            </span>
+                          </div>
+                          {profit.admin_charge_usd > 0 && (
+                            <div className="flex justify-between text-[var(--color-text-muted)] text-xs">
+                              <span>Base de comisión</span>
+                              <span>{fmtMoney(profit.profit_for_commission_usd)}</span>
+                            </div>
+                          )}
+                          {profit.margin_pct != null && (
+                            <div className="flex justify-between text-[var(--color-text-muted)] text-xs">
+                              <span>Margen</span>
+                              <span>{profit.margin_pct}%</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {reimBalance.is_negative && (
+                        <div className="mb-4 rounded-[var(--radius)] border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/5 p-3 text-sm text-[var(--color-danger)]">
+                          Saldo reembolsable negativo: {fmtMoney(reimBalance.balance_usd)} USD. El cliente le debe a la empresa ese monto.
+                        </div>
+                      )}
+
+                      {/* Flujo de aprobación */}
+                      <div className="border-t border-[var(--color-border)] pt-4 flex flex-wrap gap-2 items-center">
+                        {costSheet.status === "draft" && canSeeCosts && (
+                          <form action={submitForApproval}>
+                            <input type="hidden" name="id" value={costSheet.id} />
+                            <input type="hidden" name="shipment_id" value={id} />
+                            <Button variant="secondary" type="submit">Enviar a aprobación</Button>
+                          </form>
+                        )}
+                        {costSheet.status === "pending_approval" && membership?.can_approve_cost_sheets && (
+                          <>
+                            {(commercialConfig?.allow_self_approval || !submittedByCurrentUser) && (
+                              <form action={approveCostSheet}>
+                                <input type="hidden" name="id" value={costSheet.id} />
+                                <input type="hidden" name="shipment_id" value={id} />
+                                <Button type="submit">Aprobar</Button>
+                              </form>
+                            )}
+                            <form action={returnCostSheet} className="flex gap-2 items-end">
+                              <input type="hidden" name="id" value={costSheet.id} />
+                              <input type="hidden" name="shipment_id" value={id} />
+                              <Field label="" name="comment" placeholder="Motivo de devolución..." required={false} />
+                              <Button variant="secondary" type="submit">Devolver</Button>
+                            </form>
+                          </>
+                        )}
+                        {costSheet.status === "returned" && submittedByCurrentUser && (
+                          <form action={submitForApproval}>
+                            <input type="hidden" name="id" value={costSheet.id} />
+                            <input type="hidden" name="shipment_id" value={id} />
+                            <Button variant="secondary" type="submit">Reenviar a aprobación</Button>
+                          </form>
+                        )}
+                      </div>
+
+                      {costSheet.status === "returned" && costSheet.returned_comment && (
+                        <div className="mt-2">
+                          <Notice error={`Motivo de devolución: ${costSheet.returned_comment}`} />
+                        </div>
+                      )}
+
+                      {canCloseCosts && (
+                        <div className="mt-4 border-t border-[var(--color-border)] pt-4 flex flex-wrap gap-2 items-end">
+                          {sheetDraft ? (
+                            <form action={closeCostSheet} className="flex gap-2 items-end">
+                              <input type="hidden" name="id"          value={costSheet.id} />
+                              <input type="hidden" name="shipment_id" value={id} />
+                              <div className="w-64">
+                                <Field name="close_notes" label="Notas de cierre (opcional)" placeholder="Observaciones..." />
+                              </div>
+                              <Button type="submit" variant="secondary">Cerrar hoja</Button>
+                            </form>
+                          ) : (
+                            <form action={reopenCostSheet} className="flex gap-2 items-end">
+                              <input type="hidden" name="id"          value={costSheet.id} />
+                              <input type="hidden" name="shipment_id" value={id} />
+                              <div className="w-64">
+                                <Field name="reason" label="Motivo de reapertura" required placeholder="Ej: Error en datos..." />
+                              </div>
+                              <Button type="submit" variant="ghost">Reabrir hoja</Button>
+                            </form>
+                          )}
+                          <a href={`/api/documentos/hoja-costos/${id}`} download>
+                            <Button variant="ghost" type="button">Exportar PDF</Button>
+                          </a>
+                          <a href={`/api/reportes/hoja-costos?shipment_id=${id}`} download>
+                            <Button variant="ghost" type="button">Exportar XLSX</Button>
+                          </a>
+                        </div>
+                      )}
+                    </Card>
+
+                    {/* Sugerencia de referidos activos */}
+                    {canSeeReferrals && sheetDraft && (() => {
+                      const addedRuleRefs = new Set((costSheetLines ?? []).map((l) => l.rule_ref).filter(Boolean));
+                      const pendingRefs   = activeReferrals.filter((r) => !addedRuleRefs.has(`referral:${r.id}`));
+                      if (pendingRefs.length === 0) return null;
+                      return (
+                        <div className="rounded-[var(--radius)] border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/5 p-4 text-sm">
+                          <p className="font-medium text-[var(--color-text)] mb-3">
+                            Este cliente tiene {pendingRefs.length === 1 ? "un referido" : `${pendingRefs.length} referidos`} activo{pendingRefs.length !== 1 ? "s" : ""}.
+                            {" "}¿Deseas agregar la gestión comercial a la hoja de costos?
+                          </p>
+                          <div className="space-y-2">
+                            {pendingRefs.map((ref) => {
+                              const ruleRef     = `referral:${ref.id}`;
+                              const isNeg       = ref.payment_type === "negotiated";
+                              const refCurrency = (ref.currency ?? "USD") as "USD" | "DOP";
+                              const preAmount   = ref.payment_type === "pct_venta"
+                                ? Math.round(profit.sale_usd * (ref.rate ?? 0) / 100 * 100) / 100
+                                : ref.payment_type === "fixed_container"
+                                ? (ref.fixed_amount ?? 0) * (containers?.length ?? 1)
+                                : ref.fixed_amount ?? 0;
+                              const useCurrency = ref.payment_type === "pct_venta" ? "USD" : refCurrency;
+                              const label = ref.payment_type === "pct_venta"
+                                ? `${ref.rate}% s/ venta → ${fmtMoney(preAmount)}`
+                                : ref.payment_type === "negotiated" ? "Monto pactado"
+                                : ref.payment_type === "fixed_container"
+                                ? `${fmtMoney(ref.fixed_amount!, refCurrency)} × ${containers?.length ?? 1} cont. → ${fmtMoney(preAmount, refCurrency)}`
+                                : fmtMoney(ref.fixed_amount!, refCurrency);
+                              return (
+                                <form key={ref.id} action={upsertCostSheetLine} className="flex flex-wrap items-end gap-3">
+                                  <input type="hidden" name="cost_sheet_id" value={costSheet.id} />
+                                  <input type="hidden" name="shipment_id"   value={id} />
+                                  <input type="hidden" name="line_type"     value="expense" />
+                                  <input type="hidden" name="description"   value="Gestión comercial" />
+                                  <input type="hidden" name="qty"           value="1" />
+                                  <input type="hidden" name="currency"      value={useCurrency} />
+                                  <input type="hidden" name="rule_ref"      value={ruleRef} />
+                                  {!isNeg && <input type="hidden" name="unit_cost" value={preAmount.toString()} />}
+                                  <span className="flex-1 text-[var(--color-text-muted)]">
+                                    <span className="font-medium text-[var(--color-text)]">{ref.name}</span>
+                                    {" — "}{label}
+                                  </span>
+                                  {isNeg && (
+                                    <input name="unit_cost" type="number" min="0" step="0.01" required placeholder="Monto"
+                                      className="w-28 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-sm text-[var(--color-text)]" />
+                                  )}
+                                  <Button variant="secondary" type="submit">Agregar</Button>
+                                </form>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Líneas de gasto */}
+                    <Card>
+                      <h3 className="mb-3 font-semibold text-[var(--color-text)]">Gastos operativos</h3>
+                      {(!costSheetLines || costSheetLines.length === 0) ? (
+                        <p className="text-sm text-[var(--color-text-muted)]">Sin líneas de gasto. Agrega la primera a continuación.</p>
+                      ) : (
+                        <div className="overflow-x-auto mb-4">
+                          <table className="w-full text-sm border-collapse">
+                            <thead>
+                              <tr className="border-b border-[var(--color-border)]">
+                                <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Descripción</th>
+                                <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Tipo</th>
+                                <th className="p-2 text-right font-medium text-[var(--color-text-muted)]">Monto</th>
+                                <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Pago</th>
+                                {sheetDraft && canManageCosts && <th className="p-2" />}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {costSheetLines.map((line) => (
+                                <tr key={line.id} className="border-b border-[var(--color-border)] last:border-0">
+                                  <td className="p-2">
+                                    {line.description}
+                                    {line.vendor_invoice_ref && (
+                                      <span className="block text-xs text-[var(--color-text-muted)]">Ref: {line.vendor_invoice_ref}</span>
+                                    )}
+                                  </td>
+                                  <td className="p-2">
+                                    <Badge color={line.line_type === "financial_cost" ? "default" : "default"}>
+                                      {line.line_type === "expense" ? "Gasto" : line.line_type === "financial_cost" ? "Financiero" : "Referido"}
+                                    </Badge>
+                                  </td>
+                                  <td className="p-2 text-right tabular-nums">
+                                    {fmtMoney(Number(line.qty) * Number(line.unit_cost), line.currency)}
+                                  </td>
+                                  <td className="p-2">
+                                    <Badge color={line.payment_status === "paid" ? "success" : "default"}>
+                                      {line.payment_status === "paid" ? "Pagado" : "Pendiente"}
+                                    </Badge>
+                                    {line.paid_at && (
+                                      <span className="block text-xs text-[var(--color-text-muted)]">{line.paid_at}</span>
+                                    )}
+                                  </td>
+                                  {sheetDraft && canManageCosts && (
+                                    <td className="p-2 text-right">
+                                      <form action={deleteCostSheetLine}>
+                                        <input type="hidden" name="id"          value={line.id} />
+                                        <input type="hidden" name="shipment_id" value={id} />
+                                        <button type="submit" className="text-sm text-[var(--color-danger)] hover:underline">
+                                          Eliminar
+                                        </button>
+                                      </form>
+                                    </td>
+                                  )}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      {sheetDraft && canManageCosts && (
+                        <details className="mt-2">
+                          <summary className="cursor-pointer text-sm font-medium text-[var(--color-primary)] hover:underline">
+                            + Agregar gasto
+                          </summary>
+                          <form action={upsertCostSheetLine} className="mt-3 grid gap-3 sm:grid-cols-3">
+                            <input type="hidden" name="cost_sheet_id" value={costSheet.id} />
+                            <input type="hidden" name="shipment_id"   value={id} />
+                            <input type="hidden" name="line_type"     value="expense" />
+                            <Field name="description" label="Descripción" required placeholder="Ej: Flete marítimo" />
+                            <Field name="unit_cost"   label="Monto"       required type="number" min="0" step="0.01" placeholder="0.00" />
+                            <select name="currency" defaultValue="USD"
+                              className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] mt-5">
+                              <option value="USD">USD</option>
+                              <option value="DOP">DOP</option>
+                            </select>
+                            <Field name="expense_date"       label="Fecha"                    type="date" />
+                            <Field name="vendor_invoice_ref" label="Ref. factura proveedor"   placeholder="Opcional" />
+                            <select name="payment_status" defaultValue="pending"
+                              className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] mt-5">
+                              <option value="pending">Pendiente</option>
+                              <option value="paid">Pagado</option>
+                            </select>
+                            <div className="sm:col-span-3">
+                              <Button type="submit">Agregar</Button>
+                            </div>
+                          </form>
+                        </details>
+                      )}
+
+                      {sheetDraft && canManageCosts && financialRules && financialRules.length > 0 && (
+                        <details className="mt-3">
+                          <summary className="cursor-pointer text-sm font-medium text-[var(--color-primary)] hover:underline">
+                            Aplicar costos financieros automáticos
+                          </summary>
+                          <form action={applyFinancialCosts} className="mt-3 grid gap-3 sm:grid-cols-3 items-end">
+                            <input type="hidden" name="cost_sheet_id"  value={costSheet.id} />
+                            <input type="hidden" name="shipment_id"    value={id} />
+                            <input type="hidden" name="sale_total_usd" value={profit.sale_usd} />
+                            <Field name="main_vendor_payment_usd" label="Pago al proveedor principal (USD)"
+                              type="number" min="0" step="0.01" placeholder="Ej: 5000" />
+                            <div className="sm:col-span-2">
+                              <Button type="submit" variant="secondary">Aplicar reglas financieras</Button>
+                            </div>
+                          </form>
+                        </details>
+                      )}
+                    </Card>
+
+                    {/* Reembolsables */}
+                    <Card>
+                      <div className="flex items-center justify-between mb-3">
+                        <h3 className="font-semibold text-[var(--color-text)]">Reembolsables</h3>
+                        {!reimBalance.is_negative && reimLines.length > 0 && (
+                          <span className="text-sm text-[var(--color-success-text)]">
+                            Saldo: {fmtMoney(reimBalance.balance_usd)} USD
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[var(--color-text-muted)] mb-3">
+                        Los reembolsables (depósitos y pagos en nombre del cliente) no forman parte de la ganancia.
+                      </p>
+                      {(!reimbursables || reimbursables.length === 0) ? (
+                        <p className="text-sm text-[var(--color-text-muted)]">Sin movimientos reembolsables.</p>
+                      ) : (
+                        <table className="w-full text-sm border-collapse mb-4">
+                          <thead>
+                            <tr className="border-b border-[var(--color-border)]">
+                              <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Tipo</th>
+                              <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Descripción</th>
+                              <th className="p-2 text-right font-medium text-[var(--color-text-muted)]">Monto</th>
+                              {canManageCosts && <th className="p-2" />}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {reimbursables.map((r) => (
+                              <tr key={r.id} className="border-b border-[var(--color-border)] last:border-0">
+                                <td className="p-2">
+                                  <Badge color={r.reimbursable_type === "deposit_received" ? "success" : "default"}>
+                                    {r.reimbursable_type === "deposit_received" ? "Depósito recibido" : "Pago en nombre del cliente"}
+                                  </Badge>
+                                </td>
+                                <td className="p-2 text-[var(--color-text)]">{r.description}</td>
+                                <td className="p-2 text-right tabular-nums">{fmtMoney(Number(r.amount), r.currency)}</td>
+                                {canManageCosts && (
+                                  <td className="p-2 text-right">
+                                    <form action={deleteReimbursable}>
+                                      <input type="hidden" name="id"          value={r.id} />
+                                      <input type="hidden" name="shipment_id" value={id} />
+                                      <button type="submit" className="text-sm text-[var(--color-danger)] hover:underline">
+                                        Eliminar
+                                      </button>
+                                    </form>
+                                  </td>
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                      {canManageCosts && (
+                        <details className="mt-2">
+                          <summary className="cursor-pointer text-sm font-medium text-[var(--color-primary)] hover:underline">
+                            + Agregar reembolsable
+                          </summary>
+                          <form action={upsertReimbursable} className="mt-3 grid gap-3 sm:grid-cols-3">
+                            <input type="hidden" name="shipment_id" value={id} />
+                            <select name="reimbursable_type"
+                              className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] mt-5">
+                              <option value="deposit_received">Depósito recibido del cliente</option>
+                              <option value="payment_on_behalf">Pago en nombre del cliente</option>
+                            </select>
+                            <Field name="description" label="Descripción" required placeholder="Ej: Anticipo para aduana" />
+                            <Field name="amount"      label="Monto"       required type="number" min="0" step="0.01" placeholder="0.00" />
+                            <select name="currency" defaultValue="USD"
+                              className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] mt-5">
+                              <option value="USD">USD</option>
+                              <option value="DOP">DOP</option>
+                            </select>
+                            <Field name="expense_date" label="Fecha" type="date" />
+                            <div className="sm:col-span-3">
+                              <Button type="submit">Agregar</Button>
+                            </div>
+                          </form>
+                        </details>
+                      )}
+                    </Card>
+                  </>
+                );
+              })()}
+            </div>
+          )}
         </div>
       )}
 
@@ -1541,495 +1964,6 @@ export default async function FichaEmbarque({
         </div>
       )}
 
-      {/* ── Tab: Costos ── */}
-      {activeTab === "costos" && canSeeCosts && (
-        <div className="space-y-4">
-          {/* Sin hoja de costos aún */}
-          {!costSheet && (
-            <Card>
-              <h2 className="mb-3 font-semibold text-[var(--color-text)]">Hoja de costos</h2>
-              <p className="mb-4 text-sm text-[var(--color-text-muted)]">
-                Aún no hay una hoja de costos para este embarque. Crea una para registrar gastos y calcular la ganancia.
-              </p>
-              <form action={createOrGetCostSheet}>
-                <input type="hidden" name="shipment_id" value={id} />
-                <Button type="submit">Crear hoja de costos</Button>
-              </form>
-            </Card>
-          )}
-
-          {costSheet && (() => {
-            // ── Calcular profit en tiempo de ejecución ──
-            const saleLines    = (charges ?? []).map((c) => ({
-              qty:        Number(c.quantity),
-              unit_price: Number(c.unit_price),
-              currency:   c.currency as "USD" | "DOP",
-            }));
-            const expenseLines = (costSheetLines ?? [])
-              .filter((l) => l.line_type !== "referral" || true)  // incluir todas las líneas en el costo
-              .map((l) => ({
-                qty:       Number(l.qty),
-                unit_cost: Number(l.unit_cost),
-                currency:  l.currency as "USD" | "DOP",
-              }));
-            const exchangeRate = (ship as { exchange_rate?: number }).exchange_rate ?? 1;
-            const profit = calcProfit(saleLines, [], expenseLines, exchangeRate);
-
-            const reimLines = (reimbursables ?? []).map((r) => ({
-              reimbursable_type: r.reimbursable_type as "deposit_received" | "payment_on_behalf",
-              amount:   Number(r.amount),
-              currency: r.currency as "USD" | "DOP",
-            }));
-            const reimBalance = calcReimbursableBalance(reimLines, exchangeRate);
-
-            const sheetDraft = costSheet.status === "draft";
-            const canManageCosts = membership?.can_see_costs && ["owner","admin","manager","finance"].includes(membership?.role ?? "");
-            const canCloseCosts  = membership?.can_see_costs && ["owner","admin"].includes(membership?.role ?? "");
-
-            return (
-              <>
-                {/* Resumen de ganancia */}
-                <Card>
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <h2 className="font-semibold text-[var(--color-text)]">Hoja de costos</h2>
-                    <Badge color={sheetDraft ? "default" : "success"}>
-                      {sheetDraft ? "Borrador" : "Cerrada"}
-                    </Badge>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-                    <div>
-                      <dt className="font-medium text-[var(--color-text-muted)]">Venta</dt>
-                      <dd className="text-[var(--color-text)] tabular-nums">{fmtMoney(profit.sale_usd)}</dd>
-                    </div>
-                    <div>
-                      <dt className="font-medium text-[var(--color-text-muted)]">Costo total</dt>
-                      <dd className="text-[var(--color-text)] tabular-nums">{fmtMoney(profit.cost_usd)}</dd>
-                    </div>
-                    <div>
-                      <dt className="font-medium text-[var(--color-text-muted)]">Ganancia</dt>
-                      <dd className={`tabular-nums font-semibold ${profit.profit_usd >= 0 ? "text-[var(--color-success-text)]" : "text-[var(--color-danger)]"}`}>
-                        {fmtMoney(profit.profit_usd)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="font-medium text-[var(--color-text-muted)]">Margen</dt>
-                      <dd className="text-[var(--color-text)] tabular-nums">
-                        {profit.margin_pct != null ? `${profit.margin_pct}%` : "—"}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {/* N1 — Breakdown de ganancias */}
-                  <div className="mt-4 p-4 space-y-1 text-sm rounded-[var(--radius)] border border-[var(--color-border)]">
-                    <div className="flex justify-between">
-                      <span className="text-[var(--color-text-muted)]">Venta total</span>
-                      <span>${profit.sale_usd.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-[var(--color-text-muted)]">Costos directos</span>
-                      <span>-${(profit.cost_usd - profit.admin_charge_usd).toFixed(2)}</span>
-                    </div>
-                    {profit.admin_charge_usd > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-[var(--color-text-muted)]">Cargo administrativo</span>
-                        <span>-${profit.admin_charge_usd.toFixed(2)}</span>
-                      </div>
-                    )}
-                    <div className="border-t border-[var(--color-border)] pt-1 mt-1 space-y-1">
-                      <div className="flex justify-between font-medium">
-                        <span>Ganancia empresa</span>
-                        <span className={profit.profit_company_usd >= 0 ? "text-[var(--color-success-text)]" : "text-[var(--color-danger)]"}>
-                          ${profit.profit_company_usd.toFixed(2)}
-                        </span>
-                      </div>
-                      {profit.admin_charge_usd > 0 && (
-                        <div className="flex justify-between text-[var(--color-text-muted)]">
-                          <span>Ganancia p/ comisión</span>
-                          <span>${profit.profit_for_commission_usd.toFixed(2)}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Alerta saldo reembolsable negativo */}
-                  {reimBalance.is_negative && (
-                    <div className="mt-4 rounded-[var(--radius)] border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/5 p-3 text-sm text-[var(--color-danger)]">
-                      El cliente tiene un saldo reembolsable negativo: {fmtMoney(reimBalance.balance_usd)} USD.
-                      El cliente le debe a la empresa ese monto.
-                    </div>
-                  )}
-
-                  {/* N1 — Estado de aprobación y botones de flujo */}
-                  <div className="mt-4 border-t border-[var(--color-border)] pt-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {costSheet.status === "draft" && (
-                        <Badge color="default">Borrador</Badge>
-                      )}
-                      {costSheet.status === "pending_approval" && (
-                        <Badge color="warning">Pendiente de aprobación</Badge>
-                      )}
-                      {costSheet.status === "closed" && (
-                        <Badge color="success">Cerrada</Badge>
-                      )}
-                      {costSheet.status === "returned" && (
-                        <Badge color="danger">Devuelta</Badge>
-                      )}
-
-                      {/* Enviar a aprobación: draft + can_see_costs */}
-                      {costSheet.status === "draft" && canSeeCosts && (
-                        <form action={submitForApproval}>
-                          <input type="hidden" name="id" value={costSheet.id} />
-                          <input type="hidden" name="shipment_id" value={id} />
-                          <Button variant="secondary" type="submit">Enviar a aprobación</Button>
-                        </form>
-                      )}
-
-                      {/* Aprobar / Devolver: pending_approval + can_approve_cost_sheets */}
-                      {costSheet.status === "pending_approval" && membership?.can_approve_cost_sheets && (
-                        <>
-                          {(commercialConfig?.allow_self_approval || !submittedByCurrentUser) && (
-                            <form action={approveCostSheet}>
-                              <input type="hidden" name="id" value={costSheet.id} />
-                              <input type="hidden" name="shipment_id" value={id} />
-                              <Button type="submit">Aprobar</Button>
-                            </form>
-                          )}
-                          <form action={returnCostSheet} className="flex gap-2 items-end">
-                            <input type="hidden" name="id" value={costSheet.id} />
-                            <input type="hidden" name="shipment_id" value={id} />
-                            <Field label="" name="comment" placeholder="Motivo de devolución..." required={false} />
-                            <Button variant="secondary" type="submit">Devolver</Button>
-                          </form>
-                        </>
-                      )}
-
-                      {/* Reenviar: returned + fue el que envió */}
-                      {costSheet.status === "returned" && submittedByCurrentUser && (
-                        <form action={submitForApproval}>
-                          <input type="hidden" name="id" value={costSheet.id} />
-                          <input type="hidden" name="shipment_id" value={id} />
-                          <Button variant="secondary" type="submit">Reenviar a aprobación</Button>
-                        </form>
-                      )}
-                    </div>
-
-                    {/* Comentario de devolución */}
-                    {costSheet.status === "returned" && costSheet.returned_comment && (
-                      <div className="mt-2">
-                        <Notice error={`Motivo de devolución: ${costSheet.returned_comment}`} />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Acciones: cerrar / reabrir */}
-                  {canCloseCosts && (
-                    <div className="mt-4 border-t border-[var(--color-border)] pt-4 flex flex-wrap gap-2 items-end">
-                      {sheetDraft ? (
-                        <form action={closeCostSheet} className="flex gap-2 items-end">
-                          <input type="hidden" name="id"          value={costSheet.id} />
-                          <input type="hidden" name="shipment_id" value={id} />
-                          <div className="w-64">
-                            <Field name="close_notes" label="Notas de cierre (opcional)" placeholder="Observaciones..." />
-                          </div>
-                          <Button type="submit" variant="secondary">Cerrar hoja</Button>
-                        </form>
-                      ) : (
-                        <form action={reopenCostSheet} className="flex gap-2 items-end">
-                          <input type="hidden" name="id"          value={costSheet.id} />
-                          <input type="hidden" name="shipment_id" value={id} />
-                          <div className="w-64">
-                            <Field name="reason" label="Motivo de reapertura" required placeholder="Ej: Error en datos..." />
-                          </div>
-                          <Button type="submit" variant="ghost">Reabrir hoja</Button>
-                        </form>
-                      )}
-                      <a href={`/api/documentos/hoja-costos/${id}`} download>
-                        <Button variant="ghost" type="button">Exportar PDF</Button>
-                      </a>
-                      <a href={`/api/reportes/hoja-costos?shipment_id=${id}`} download>
-                        <Button variant="ghost" type="button">Exportar XLSX</Button>
-                      </a>
-                    </div>
-                  )}
-                </Card>
-
-                {/* N1 — Sugerencia de gestión comercial para referidos activos del cliente */}
-                {canSeeReferrals && (costSheet.status === "draft" || costSheet.status === "returned") && (() => {
-                  const addedRuleRefs = new Set((costSheetLines ?? []).map((l) => l.rule_ref).filter(Boolean));
-                  const pendingRefs   = activeReferrals.filter((r) => !addedRuleRefs.has(`referral:${r.id}`));
-                  if (pendingRefs.length === 0) return null;
-
-                  return (
-                    <div className="rounded-[var(--radius)] border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/5 p-4 text-sm">
-                      <p className="font-medium text-[var(--color-text)] mb-3">
-                        Este cliente tiene {pendingRefs.length === 1 ? "un referido" : `${pendingRefs.length} referidos`} activo{pendingRefs.length !== 1 ? "s" : ""}.
-                        {" "}¿Deseas agregar la gestión comercial a la hoja de costos?
-                      </p>
-                      <div className="space-y-2">
-                        {pendingRefs.map((ref) => {
-                          const ruleRef     = `referral:${ref.id}`;
-                          const isNeg       = ref.payment_type === "negotiated";
-                          const refCurrency = (ref.currency ?? "USD") as "USD" | "DOP";
-                          const preAmount   = ref.payment_type === "pct_venta"
-                            ? Math.round(profit.sale_usd * (ref.rate ?? 0) / 100 * 100) / 100
-                            : ref.payment_type === "fixed_container"
-                            ? (ref.fixed_amount ?? 0) * (containers?.length ?? 1)
-                            : ref.fixed_amount ?? 0;
-                          const useCurrency = ref.payment_type === "pct_venta" ? "USD" : refCurrency;
-                          const label = ref.payment_type === "pct_venta"
-                            ? `${ref.rate}% s/ venta → ${fmtMoney(preAmount)}`
-                            : ref.payment_type === "negotiated"
-                            ? "Monto pactado"
-                            : ref.payment_type === "fixed_container"
-                            ? `${fmtMoney(ref.fixed_amount!, refCurrency)} × ${containers?.length ?? 1} cont. → ${fmtMoney(preAmount, refCurrency)}`
-                            : fmtMoney(ref.fixed_amount!, refCurrency);
-
-                          return (
-                            <form key={ref.id} action={upsertCostSheetLine} className="flex flex-wrap items-end gap-3">
-                              <input type="hidden" name="cost_sheet_id" value={costSheet.id} />
-                              <input type="hidden" name="shipment_id"   value={id} />
-                              <input type="hidden" name="line_type"     value="expense" />
-                              <input type="hidden" name="description"   value="Gestión comercial" />
-                              <input type="hidden" name="qty"           value="1" />
-                              <input type="hidden" name="currency"      value={useCurrency} />
-                              <input type="hidden" name="rule_ref"      value={ruleRef} />
-                              {!isNeg && <input type="hidden" name="unit_cost" value={preAmount.toString()} />}
-                              <span className="flex-1 text-[var(--color-text-muted)]">
-                                <span className="font-medium text-[var(--color-text)]">{ref.name}</span>
-                                {" — "}{label}
-                              </span>
-                              {isNeg && (
-                                <input
-                                  name="unit_cost"
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  required
-                                  placeholder="Monto"
-                                  className="w-28 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-sm text-[var(--color-text)]"
-                                />
-                              )}
-                              <Button variant="secondary" type="submit">Agregar</Button>
-                            </form>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Líneas de gasto */}
-                <Card>
-                  <h3 className="mb-3 font-semibold text-[var(--color-text)]">Gastos operativos</h3>
-                  {(!costSheetLines || costSheetLines.length === 0) ? (
-                    <p className="text-sm text-[var(--color-text-muted)]">Sin líneas de gasto. Agrega la primera a continuación.</p>
-                  ) : (
-                    <div className="overflow-x-auto mb-4">
-                      <table className="w-full text-sm border-collapse">
-                        <thead>
-                          <tr className="border-b border-[var(--color-border)]">
-                            <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Descripción</th>
-                            <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Tipo</th>
-                            <th className="p-2 text-right font-medium text-[var(--color-text-muted)]">Monto</th>
-                            <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Pago</th>
-                            {sheetDraft && canManageCosts && <th className="p-2" />}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {costSheetLines.map((line) => (
-                            <tr key={line.id} className="border-b border-[var(--color-border)] last:border-0">
-                              <td className="p-2">
-                                {line.description}
-                                {line.vendor_invoice_ref && (
-                                  <span className="block text-xs text-[var(--color-text-muted)]">Ref: {line.vendor_invoice_ref}</span>
-                                )}
-                              </td>
-                              <td className="p-2">
-                                <Badge color={line.line_type === "financial_cost" ? "default" : line.line_type === "referral" ? "warning" : "default"}>
-                                  {line.line_type === "expense" ? "Gasto" : line.line_type === "financial_cost" ? "Financiero" : "Referido"}
-                                </Badge>
-                              </td>
-                              <td className="p-2 text-right tabular-nums">
-                                {fmtMoney(Number(line.qty) * Number(line.unit_cost), line.currency)}
-                              </td>
-                              <td className="p-2">
-                                <Badge color={line.payment_status === "paid" ? "success" : "default"}>
-                                  {line.payment_status === "paid" ? "Pagado" : "Pendiente"}
-                                </Badge>
-                                {line.paid_at && (
-                                  <span className="block text-xs text-[var(--color-text-muted)]">{line.paid_at}</span>
-                                )}
-                              </td>
-                              {sheetDraft && canManageCosts && (
-                                <td className="p-2 text-right">
-                                  <form action={deleteCostSheetLine}>
-                                    <input type="hidden" name="id"          value={line.id} />
-                                    <input type="hidden" name="shipment_id" value={id} />
-                                    <button type="submit" className="text-sm text-[var(--color-danger)] hover:underline">
-                                      Eliminar
-                                    </button>
-                                  </form>
-                                </td>
-                              )}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {/* Formulario agregar línea */}
-                  {sheetDraft && canManageCosts && (
-                    <details className="mt-2">
-                      <summary className="cursor-pointer text-sm font-medium text-[var(--color-primary)] hover:underline">
-                        + Agregar gasto
-                      </summary>
-                      <form action={upsertCostSheetLine} className="mt-3 grid gap-3 sm:grid-cols-3">
-                        <input type="hidden" name="cost_sheet_id" value={costSheet.id} />
-                        <input type="hidden" name="shipment_id"   value={id} />
-                        <input type="hidden" name="line_type"     value="expense" />
-                        <Field name="description" label="Descripción" required placeholder="Ej: Flete marítimo" />
-                        <Field name="unit_cost"   label="Monto"       required type="number" min="0" step="0.01" placeholder="0.00" />
-                        <select
-                          name="currency"
-                          defaultValue="USD"
-                          className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] mt-5"
-                        >
-                          <option value="USD">USD</option>
-                          <option value="DOP">DOP</option>
-                        </select>
-                        <Field name="expense_date"  label="Fecha"        type="date" />
-                        <Field name="vendor_invoice_ref" label="Ref. factura proveedor" placeholder="Opcional" />
-                        <select
-                          name="payment_status"
-                          defaultValue="pending"
-                          className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] mt-5"
-                        >
-                          <option value="pending">Pendiente</option>
-                          <option value="paid">Pagado</option>
-                        </select>
-                        <div className="sm:col-span-3">
-                          <Button type="submit">Agregar</Button>
-                        </div>
-                      </form>
-                    </details>
-                  )}
-
-                  {/* Aplicar costos financieros */}
-                  {sheetDraft && canManageCosts && financialRules && financialRules.length > 0 && (
-                    <details className="mt-3">
-                      <summary className="cursor-pointer text-sm font-medium text-[var(--color-primary)] hover:underline">
-                        Aplicar costos financieros automáticos
-                      </summary>
-                      <form action={applyFinancialCosts} className="mt-3 grid gap-3 sm:grid-cols-3 items-end">
-                        <input type="hidden" name="cost_sheet_id"  value={costSheet.id} />
-                        <input type="hidden" name="shipment_id"    value={id} />
-                        <input type="hidden" name="sale_total_usd" value={profit.sale_usd} />
-                        <Field
-                          name="main_vendor_payment_usd"
-                          label="Pago al proveedor principal (USD)"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          placeholder="Ej: 5000"
-                        />
-                        <div className="sm:col-span-2">
-                          <Button type="submit" variant="secondary">Aplicar reglas financieras</Button>
-                        </div>
-                      </form>
-                    </details>
-                  )}
-                </Card>
-
-                {/* Reembolsables */}
-                <Card>
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="font-semibold text-[var(--color-text)]">Reembolsables</h3>
-                    {!reimBalance.is_negative && reimLines.length > 0 && (
-                      <span className="text-sm text-[var(--color-success-text)]">
-                        Saldo: {fmtMoney(reimBalance.balance_usd)} USD
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[var(--color-text-muted)] mb-3">
-                    Los reembolsables (depósitos y pagos en nombre del cliente) no forman parte de la ganancia.
-                  </p>
-                  {(!reimbursables || reimbursables.length === 0) ? (
-                    <p className="text-sm text-[var(--color-text-muted)]">Sin movimientos reembolsables.</p>
-                  ) : (
-                    <table className="w-full text-sm border-collapse mb-4">
-                      <thead>
-                        <tr className="border-b border-[var(--color-border)]">
-                          <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Tipo</th>
-                          <th className="p-2 text-left font-medium text-[var(--color-text-muted)]">Descripción</th>
-                          <th className="p-2 text-right font-medium text-[var(--color-text-muted)]">Monto</th>
-                          {canManageCosts && <th className="p-2" />}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {reimbursables.map((r) => (
-                          <tr key={r.id} className="border-b border-[var(--color-border)] last:border-0">
-                            <td className="p-2">
-                              <Badge color={r.reimbursable_type === "deposit_received" ? "success" : "default"}>
-                                {r.reimbursable_type === "deposit_received" ? "Depósito recibido" : "Pago en nombre del cliente"}
-                              </Badge>
-                            </td>
-                            <td className="p-2 text-[var(--color-text)]">{r.description}</td>
-                            <td className="p-2 text-right tabular-nums">{fmtMoney(Number(r.amount), r.currency)}</td>
-                            {canManageCosts && (
-                              <td className="p-2 text-right">
-                                <form action={deleteReimbursable}>
-                                  <input type="hidden" name="id"          value={r.id} />
-                                  <input type="hidden" name="shipment_id" value={id} />
-                                  <button type="submit" className="text-sm text-[var(--color-danger)] hover:underline">
-                                    Eliminar
-                                  </button>
-                                </form>
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-
-                  {canManageCosts && (
-                    <details className="mt-2">
-                      <summary className="cursor-pointer text-sm font-medium text-[var(--color-primary)] hover:underline">
-                        + Agregar reembolsable
-                      </summary>
-                      <form action={upsertReimbursable} className="mt-3 grid gap-3 sm:grid-cols-3">
-                        <input type="hidden" name="shipment_id" value={id} />
-                        <select
-                          name="reimbursable_type"
-                          className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] mt-5"
-                        >
-                          <option value="deposit_received">Depósito recibido del cliente</option>
-                          <option value="payment_on_behalf">Pago en nombre del cliente</option>
-                        </select>
-                        <Field name="description" label="Descripción" required placeholder="Ej: Anticipo para aduana" />
-                        <Field name="amount"      label="Monto"       required type="number" min="0" step="0.01" placeholder="0.00" />
-                        <select
-                          name="currency"
-                          defaultValue="USD"
-                          className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] mt-5"
-                        >
-                          <option value="USD">USD</option>
-                          <option value="DOP">DOP</option>
-                        </select>
-                        <Field name="expense_date" label="Fecha" type="date" />
-                        <div className="sm:col-span-3">
-                          <Button type="submit">Agregar</Button>
-                        </div>
-                      </form>
-                    </details>
-                  )}
-                </Card>
-              </>
-            );
-          })()}
-        </div>
-      )}
 
       {/* ── Cancelar (solo si no terminal) ── */}
       {!isTerminal && (

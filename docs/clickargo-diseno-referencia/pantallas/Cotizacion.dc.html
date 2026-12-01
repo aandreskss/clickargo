@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nueva cotización</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="9"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <nav aria-label="Ruta" style="font-size: 14px; color: #5A6178"><a href="Cotizaciones.dc.html">Cotizaciones</a> / Nueva</nav>
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px">Nueva cotización <span style="font-family: 'IBM Plex Mono', monospace; font-size: 20px; color: #5A6178; font-weight: 500">BXCT-000413</span></h1>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <button style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 15px">Guardar borrador</button>
+        <button style="height: 44px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px">Guardar y enviar al cliente</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <div style="flex: 3 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+        <section aria-labelledby="t-s" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+          <h2 id="t-s" style="margin: 0; font-size: 17px; font-weight: 700">Tipo de servicio</h2>
+          <div role="radiogroup" aria-label="Tipo de servicio" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+            <sc-for list="{{services}}" as="s" hint-placeholder-count="6">
+              <button role="radio" aria-checked="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}">
+                <span style="font-size: 15px; font-weight: 700">{{s.name}}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; opacity: 0.85">{{s.prefix}}</span>
+              </button>
+            </sc-for>
+          </div>
+        </section>
+
+        <section aria-labelledby="t-g" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 20px 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+          <h2 id="t-g" style="margin: 0; font-size: 17px; font-weight: 700; grid-column: 1 / -1">Datos generales</h2>
+          <sc-for list="{{fields}}" as="f" hint-placeholder-count="6">
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+              <label style="font-size: 13px; font-weight: 600; color: #3B4260">{{f.label}}</label>
+              <div style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; background: #fff">
+                <span style="{{f.vstyle}}">{{f.value}}</span>
+                <span style="font-size: 12px; color: #5A6178">{{f.hint}}</span>
+              </div>
+            </div>
+          </sc-for>
+        </section>
+
+        <section aria-labelledby="t-l" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid #ECEDE8">
+            <h2 id="t-l" style="margin: 0; font-size: 17px; font-weight: 700">Cargos</h2>
+            <div style="display: flex; gap: 8px">
+              <button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 14px">Usar tarifa freehand</button>
+              <button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px">+ Agregar cargo</button>
+            </div>
+          </div>
+          <div style="overflow-x: auto">
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 760px">
+              <thead><tr style="text-align: left; color: #5A6178; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px">
+                <th style="padding: 10px 22px; font-weight: 600">Categoría</th><th style="padding: 10px 8px; font-weight: 600">Detalle</th><th style="padding: 10px 8px; font-weight: 600; text-align: right">Cant.</th><th style="padding: 10px 8px; font-weight: 600">Mon.</th><th style="padding: 10px 8px; font-weight: 600; text-align: right">Precio</th><th style="padding: 10px 8px; font-weight: 600; text-align: right">Costo</th><th style="padding: 10px 22px; font-weight: 600">ITBIS</th></tr></thead>
+              <tbody>
+                <sc-for list="{{lines}}" as="l" hint-placeholder-count="4">
+                  <tr style="border-top: 1px solid #ECEDE8">
+                    <td style="padding: 12px 22px; font-weight: 600">{{l.cat}}</td>
+                    <td style="padding: 12px 8px; color: #3B4260">{{l.det}}</td>
+                    <td style="padding: 12px 8px; text-align: right; font-family: 'IBM Plex Mono', monospace">{{l.q}}</td>
+                    <td style="padding: 12px 8px; font-family: 'IBM Plex Mono', monospace">{{l.cur}}</td>
+                    <td style="padding: 12px 8px; text-align: right; font-family: 'IBM Plex Mono', monospace">{{l.price}}</td>
+                    <td style="padding: 12px 8px; text-align: right; font-family: 'IBM Plex Mono', monospace; color: #5A6178">{{l.cost}}</td>
+                    <td style="padding: 12px 22px"><span style="{{l.taxStyle}}">{{l.tax}}</span></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin: 0; padding: 12px 22px; font-size: 13px; color: #5A6178; background: #FAFAF8; border-top: 1px solid #ECEDE8">El ITBIS se aplica solo a los cargos locales de RD según la categoría. El costo no aparece en el PDF ni en el portal del cliente.</p>
+        </section>
+      </div>
+
+      <aside aria-label="Totales" style="flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <section style="background: #121C44; color: #fff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700">Totales</h2>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 15px">
+            <div style="display: flex; justify-content: space-between"><span style="color: #A9B2D3">Subtotal USD</span><span style="font-family: 'IBM Plex Mono', monospace">US$3,850.00</span></div>
+            <div style="display: flex; justify-content: space-between"><span style="color: #A9B2D3">Subtotal DOP</span><span style="font-family: 'IBM Plex Mono', monospace">RD$27,500.00</span></div>
+            <div style="display: flex; justify-content: space-between"><span style="color: #A9B2D3">ITBIS 18% (DOP)</span><span style="font-family: 'IBM Plex Mono', monospace">RD$4,950.00</span></div>
+          </div>
+          <div style="border-top: 1px solid #263466; padding-top: 14px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 12px; color: #A9B2D3; text-transform: uppercase; letter-spacing: 1px">Total al cliente</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 26px; font-weight: 600">US$3,850.00</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600; color: #C8F850">+ RD$32,450.00</span>
+          </div>
+        </section>
+        <section style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Rentabilidad</h2><span style="font-size: 12px; color: #5A6178">Solo tú lo ves</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 15px"><span style="color: #3B4260">Costo total</span><span style="font-family: 'IBM Plex Mono', monospace">US$3,560.00</span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 15px"><span style="color: #3B4260">Margen</span><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: #4D6B0B">US$741.93 · 17.2%</span></div>
+          <div style="height: 8px; background: #E8EBE2; border-radius: 4px"><div style="width: 17%; height: 8px; background: #97BF27; border-radius: 4px"></div></div>
+          <span style="font-size: 13px; color: #5A6178">Tasa usada: 1 USD = 60.85 DOP.</span>
+        </section>
+        <section style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700">Cliente</h2>
+          <span style="font-size: 15px; font-weight: 600">Importadora Santiago SRL</span>
+          <span style="font-size: 13px; color: #5A6178">Crédito 30 días · Lista de precios: volumen</span>
+          <span style="font-size: 13px; color: #5A6178">Último embarque: BXTGMI-000188 (oct)</span>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { svc: 'mi' }; }
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const F = {"Inicio": "Main", "Clientes": "Clientes", "Cotizaciones": "Cotizaciones", "Embarques": "Embarques", "Masters": "Masters", "Aduana": "Aduana", "Almacenaje": "Almacenaje", "Facturación": "Facturacion", "Reportes": "Reportes", "Ajustes": "Equipo"};
+    const nav = ['Inicio','Clientes','Cotizaciones','Embarques','Masters','Aduana','Almacenaje','Facturación','Reportes','Ajustes'].map((label) => ({ label, href: F[label] + '.dc.html',
+      style: base + (label === 'Cotizaciones' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+    const svcs = [['me','Marítimo export','BXTGME'],['mi','Marítimo import','BXTGMI'],['ae','Aéreo export','BXTGAE'],['ai','Aéreo import','BXTGAI'],['ad','Aduana','BXTA'],['tr','Transporte','BXTT']];
+    const services = svcs.map(([id, name, prefix]) => {
+      const on = this.state.svc === id;
+      return { name, prefix, on: on ? 'true' : 'false', pick: () => this.setState({ svc: id }),
+        style: 'display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px;border-radius:10px;cursor:pointer;text-align:left;min-height:64px;' +
+          (on ? 'background:#283F88;color:#fff;border:1px solid #283F88;box-shadow:inset 0 -3px 0 #97BF27;' : 'background:#fff;color:#0E1430;border:1px solid #D3D6CE;') };
+    });
+    const fv = 'font-weight:500;color:#0E1430';
+    const fields = [
+      { label: 'Cliente', value: 'Importadora Santiago SRL', hint: 'Cambiar', vstyle: fv },
+      { label: 'Agente de origen', value: 'Shanghai Ocean Link', hint: 'Agente', vstyle: fv },
+      { label: 'Origen (POL)', value: 'CNSHA · Shanghai', hint: '', vstyle: fv },
+      { label: 'Destino (POD)', value: 'DOCAU · Caucedo', hint: '', vstyle: fv },
+      { label: 'Carga', value: 'FCL · 1 × 40HC · 21,500 kg', hint: 'kg', vstyle: fv },
+      { label: 'Válida hasta', value: '12/12/2026', hint: '14 días', vstyle: fv }
+    ];
+    const tax = (on) => 'font-size:12px;font-weight:700;padding:4px 8px;border-radius:6px;' + (on ? 'background:#EEF6DA;color:#4D6B0B' : 'background:#F2F3F0;color:#5A6178');
+    const lines = [
+      ['Flete marítimo','Shanghai → Caucedo 40HC','1','USD','3,450.00','3,180.00',false],
+      ['THC origen','Terminal Shanghai','1','USD','400.00','380.00',false],
+      ['Gestión aduanal','Despacho en Caucedo','1','DOP','18,000.00','—',true],
+      ['Verificación','Aforo físico','1','DOP','9,500.00','—',true]
+    ].map(([cat, det, q, cur, price, cost, t]) => ({ cat, det, q, cur, price, cost, tax: t ? '18%' : 'Exento', taxStyle: tax(t) }));
+    return { nav, services, fields, lines };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Clientes y contactos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Clientes y contactos</h1>
+        <p style="margin: 0; font-size: 15px; color: #5A6178">128 cuentas · 96 clientes, navieras, aerolíneas, proveedores y agentes en un solo lugar.</p>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+        <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 15px; cursor: pointer">Importar CSV</button>
+        <a href="Cliente.dc.html" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer">Nueva cuenta</a>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+      <div role="tablist" aria-label="Tipo de cuenta" style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+          <button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}} <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; opacity: 0.8">{{t.n}}</span></button>
+        </sc-for>
+      </div>
+      <label for="qc" style="position: absolute; left: -9999px">Buscar cuenta</label>
+      <input id="qc" placeholder="Buscar por nombre, RNC, VAT o contacto" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; flex: 1 1 280px; width: auto">
+    </div>
+
+    <section style="background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 900px">
+          <thead><tr>
+            <th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 22px">Cuenta</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Tipo</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Contacto</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Condición</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right">Activos</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right; padding-right: 22px">Por cobrar</th>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+              <tr>
+                <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 22px">
+                  <a href="Cliente.dc.html" style="display: flex; flex-direction: column; gap: 3px; color: #0E1430">
+                    <span style="font-size: 15px; font-weight: 600">{{r.name}}</span>
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #5A6178">{{r.tax}}</span>
+                  </a>
+                </td>
+                <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><span style="{{r.kindStyle}}">{{r.kind}}</span></td>
+                <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">{{r.contact}}</span><span style="font-size: 13px; color: #5A6178">{{r.phone}}</span></div></td>
+                <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">{{r.terms}}</span><span style="font-size: 13px; color: #5A6178">{{r.list}}</span></div></td>
+                <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; font-family: 'IBM Plex Mono', monospace">{{r.active}}</td>
+                <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; padding-right: 22px"><span style="{{r.dueStyle}}">{{r.due}}</span></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; border-top: 1px solid #ECEDE8; font-size: 13px; color: #5A6178">
+        <span>Mostrando 8 de 96 clientes</span>
+        <div style="display: flex; gap: 8px"><button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer">Anterior</button><button style="height: 36px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; border: 0; background: #EEF1F9; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer">Siguiente</button></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'Clientes' }; }
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Clientes' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const tabs = [['Todos',128],['Clientes',96],['Navieras y aerolíneas',14],['Proveedores',9],['Agentes',9]].map(([label, n]) => {
+      const on = this.state.tab === label;
+      return { label, n, on: on ? 'true' : 'false', pick: () => this.setState({ tab: label }),
+        style: 'height:40px;padding:0 14px;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center;' + (on ? 'background:#121C44;color:#fff;border:1px solid #121C44' : 'background:#fff;color:#3B4260;border:1px solid #D3D6CE') };
+    });
+    const kinds = { Cliente: ['#EEF1F9','#283F88'], Agente: ['#EEF6DA','#4D6B0B'], Naviera: ['#F2F3F0','#3B4260'] };
+    const rows = [
+      ['Agroindustrial Cibao SRL','RNC 1-31-45678-2','Cliente','Luisa Taveras','809-555-0142','Crédito 30 días','Lista: volumen','4','US$12,480.00',1],
+      ['Importadora Santiago SRL','RNC 1-01-88231-4','Cliente','Ramón Gil','829-555-0190','Crédito 30 días','Lista: volumen','2','US$3,850.00',0],
+      ['Ferretería Ozama','Cédula 001-1234567-8','Cliente','Pedro Almonte','809-555-0177','Crédito 15 días','Lista: general','1','RD$32,450.00',2],
+      ['Clínica Arroyo Hondo','RNC 1-30-55210-9','Cliente','Dra. M. Reyes','809-555-0111','Crédito 21 días','Lista: general','1','—',0],
+      ['Muebles Bávaro','RNC 1-32-00981-1','Cliente','Ana Castillo','829-555-0103','Contado','Lista: general','1','—',0],
+      ['Fresh Imports BV','VAT NL812345678B01','Cliente','Jan de Vries','+31 10 555 0182','Contado','Lista: general','1','—',0],
+      ['Shanghai Ocean Link','Tax ID 91310115MA1K','Agente','Wei Zhang','+86 21 5555 0160','—','Agente de origen','3','—',0],
+      ['MSC','Sin identificación fiscal','Naviera','Mesa de reservas','809-555-0100','—','Naviera','6','—',0]
+    ].map(([name, tax, kind, contact, phone, terms, list, active, due, s]) => ({ name, tax, kind, contact, phone, terms, list, active, due,
+      kindStyle: 'font-size:12px;font-weight:700;padding:4px 9px;border-radius:6px;background:' + kinds[kind][0] + ';color:' + kinds[kind][1],
+      dueStyle: "font-family:'IBM Plex Mono',monospace;font-weight:600;" + (s === 1 ? 'color:#8A4B05' : s === 2 ? 'color:#A61B10' : 'color:#0E1430') }));
+    return { nav, tabs, rows };
+  }
+
+}
+</script>
+</body>
+</html>

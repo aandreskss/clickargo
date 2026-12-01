@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Facturación</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Facturación</h1>
+        <p style="margin: 0; font-size: 15px; color: #5A6178">Prefacturas que se envían al cliente y pasan a ADM Cloud para emitir el e-CF.</p>
+      </div>
+      <div style="display: flex; gap: 10px"><button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 15px; cursor: pointer">Exportar</button><button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer">Nueva prefactura</button></div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section aria-label="Prefacturas" style="flex: 1 1 340px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+        <div style="display: flex; gap: 6px; padding: 12px 14px; border-bottom: 1px solid #ECEDE8; flex-wrap: wrap">
+          <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+        </div>
+        <sc-for list="{{list}}" as="p" hint-placeholder-count="5">
+          <a href="#" style="{{p.style}}">
+            <div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px">{{p.n}}</span><span style="{{p.ss}}">{{p.s}}</span></div>
+            <span style="font-size: 14px; font-weight: 600">{{p.c}}</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; opacity: 0.85">{{p.t}}</span>
+          </a>
+        </sc-for>
+      </section>
+
+      <div style="flex: 2 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end">
+          <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 15px; cursor: pointer">Descargar PDF</button>
+          <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9CFE3; background: #fff; color: #283F88; font-weight: 600; font-size: 15px; cursor: pointer">Enviar por correo</button>
+          <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer">Enviar a ADM Cloud</button>
+        </div>
+        <article aria-label="Vista previa de prefactura" style="background: #fff; border: 1px solid #E2E4DE; border-radius: 6px; padding: 40px 44px; display: flex; flex-direction: column; gap: 26px; box-shadow: 0 1px 2px rgba(18,28,68,0.06)">
+          <div style="display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; align-items: baseline; gap: 6px"><span style="font-weight: 800; font-size: 28px; color: #283F88; letter-spacing: -0.5px">Box</span><span style="font-size: 12px; letter-spacing: 3px; font-weight: 700; color: #283F88">TO GO</span></div>
+              <span style="font-size: 13px; color: #5A6178">BOXTOGO RD SRL · RNC [RNC DE LA EMPRESA]</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px; text-align: right">
+              <span style="font-size: 12px; color: #5A6178; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600">Prefactura</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 600">BXCT-000398 · BXTGME-000231</span>
+              <span style="font-size: 13px; color: #5A6178">28 nov 2026 · vence 28 dic 2026</span>
+            </div>
+          </div>
+          <div style="height: 3px; background: #97BF27; width: 64px"></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; font-size: 14px">
+            <div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 12px; color: #5A6178; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600">Cliente</span><span style="font-weight: 700">Agroindustrial Cibao SRL</span><span style="color: #3B4260">RNC 1-31-45678-2 · Crédito 30 días</span></div>
+            <div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 12px; color: #5A6178; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600">Embarque</span><span style="font-weight: 700">DOCAU → NLRTM · 2 × 40HC</span><span style="color: #3B4260">MSC Aurora 448W · ETD 29 nov</span></div>
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+            <thead><tr><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 0">Cargo</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap">Mon.</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right">Monto</th><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: right; padding-right: 0">ITBIS</th></tr></thead>
+            <tbody><sc-for list="{{lines}}" as="l" hint-placeholder-count="5"><tr>
+              <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 0">{{l.n}}</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; font-family: 'IBM Plex Mono', monospace">{{l.c}}</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; font-family: 'IBM Plex Mono', monospace">{{l.a}}</td><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: right; padding-right: 0; font-family: 'IBM Plex Mono', monospace; color: #3B4260">{{l.t}}</td>
+            </tr></sc-for></tbody>
+          </table>
+          <div style="display: flex; justify-content: flex-end">
+            <div style="display: flex; flex-direction: column; gap: 8px; width: 320px; font-size: 14px">
+              <div style="display: flex; justify-content: space-between"><span>Total USD</span><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600">US$6,840.00</span></div>
+              <div style="display: flex; justify-content: space-between"><span>Subtotal DOP</span><span style="font-family: 'IBM Plex Mono', monospace">RD$48,500.00</span></div>
+              <div style="display: flex; justify-content: space-between"><span>ITBIS 18%</span><span style="font-family: 'IBM Plex Mono', monospace">RD$8,730.00</span></div>
+              <div style="display: flex; justify-content: space-between; border-top: 2px solid #121C44; padding-top: 8px; font-weight: 700"><span>Total DOP</span><span style="font-family: 'IBM Plex Mono', monospace">RD$57,230.00</span></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'Todas' }; }
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Facturación' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const tabs = ['Todas','Borrador','Enviadas','En ADM Cloud'].map((label) => { const on = this.state.tab === label; return { label, on: on ? 'true' : 'false', pick: () => this.setState({ tab: label }),
+      style: 'height:34px;padding:0 12px;border-radius:17px;font-size:13px;font-weight:600;cursor:pointer;' + (on ? 'background:#121C44;color:#fff;border:1px solid #121C44' : 'background:#fff;color:#3B4260;border:1px solid #D3D6CE') }; });
+    const tone = { Borrador: ['#F2F3F0','#3B4260'], Enviada: ['#EEF1F9','#283F88'], 'En ADM Cloud': ['#EEF6DA','#4D6B0B'], Anulada: ['#FDECEA','#A61B10'] };
+    const list = [['BXCT-000398 · BXTGME-000231','Agroindustrial Cibao','US$6,840 + RD$57,230','Borrador',true],['BXCT-000388 · BXTGMI-000196','Muebles Bávaro','RD$88,410.00','Enviada'],['BXCT-000381 · BXTGAI-000074','Clínica Arroyo Hondo','US$1,120.00','En ADM Cloud'],['BXCT-000377 · BXTA-000061','Ferretería Ozama','RD$41,300.00','En ADM Cloud'],['BXCT-000370 · BXTGME-000210','Textiles del Este','US$4,410.00','Anulada']].map(([n, c, t, s, on]) => ({ n, c, t, s,
+      ss: 'font-size:11px;font-weight:700;padding:3px 8px;border-radius:5px;white-space:nowrap;background:' + tone[s][0] + ';color:' + tone[s][1],
+      style: 'display:flex;flex-direction:column;gap:4px;padding:14px 18px;border-bottom:1px solid #ECEDE8;' + (on ? 'background:#F4F6FC;box-shadow:inset 3px 0 0 #283F88;color:#0E1430' : 'color:#0E1430') }));
+    const lines = [['Flete marítimo DOCAU → NLRTM','USD','6,240.00','Exento'],['BL fee','USD','150.00','Exento'],['THC origen','USD','450.00','Exento'],['Gestión aduanal (exportación)','DOP','32,000.00','5,760.00'],['Verificación','DOP','16,500.00','2,970.00']].map(([n, c, a, t]) => ({ n, c, a, t }));
+    return { nav, tabs, list, lines };
+  }
+
+}
+</script>
+</body>
+</html>

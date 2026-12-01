@@ -19,6 +19,8 @@ import {
   ApproveCostSheetSchema,
   ReturnCostSheetSchema,
   RemoveAdminChargeSchema,
+  CreateQuoteCostSheetSchema,
+  DeleteQuoteCostSheetLineSchema,
 } from "@/lib/schemas/cost-sheet.schema";
 import { calcFinancialCosts } from "@/lib/cost-sheet-math";
 
@@ -50,7 +52,7 @@ export async function createOrGetCostSheet(formData: FormData) {
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
-  const back = `${base}/embarques/${shipmentId}?tab=costos`;
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -81,7 +83,7 @@ export async function upsertCostSheetLine(formData: FormData) {
   const lineId     = str(formData, "id") || undefined;
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
-  const back = `${base}/embarques/${shipmentId}?tab=costos`;
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -94,6 +96,7 @@ export async function upsertCostSheetLine(formData: FormData) {
   const result = CostSheetLineSchema.safeParse({
     cost_sheet_id:    str(formData, "cost_sheet_id"),
     line_type:        str(formData, "line_type") || "expense",
+    cost_type:        str(formData, "cost_type") || "real",
     charge_type_code: str(formData, "charge_type_code") || null,
     description:      str(formData, "description"),
     vendor_account_id: str(formData, "vendor_account_id") || null,
@@ -118,6 +121,7 @@ export async function upsertCostSheetLine(formData: FormData) {
       .from("cost_sheet_lines")
       .update({
         line_type:          d.line_type,
+        cost_type:          d.cost_type,
         charge_type_code:   d.charge_type_code ?? null,
         description:        d.description,
         vendor_account_id:  d.vendor_account_id ?? null,
@@ -143,6 +147,7 @@ export async function upsertCostSheetLine(formData: FormData) {
       tenant_id:          tenant.id,
       cost_sheet_id:      d.cost_sheet_id,
       line_type:          d.line_type,
+      cost_type:          d.cost_type,
       charge_type_code:   d.charge_type_code ?? null,
       description:        d.description,
       vendor_account_id:  d.vendor_account_id ?? null,
@@ -175,7 +180,7 @@ export async function deleteCostSheetLine(formData: FormData) {
   if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
   const { id, shipment_id } = result.data;
-  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+  const back = `${base}/embarques/${shipment_id}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -206,7 +211,7 @@ export async function applyFinancialCosts(formData: FormData) {
   const saleTotalUsd = num(formData, "sale_total_usd");
 
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
-  const back = `${base}/embarques/${shipmentId}?tab=costos`;
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -294,7 +299,7 @@ export async function closeCostSheet(formData: FormData) {
   if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
   const { id, shipment_id, close_notes } = result.data;
-  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+  const back = `${base}/embarques/${shipment_id}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -334,7 +339,7 @@ export async function reopenCostSheet(formData: FormData) {
   if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
   const { id, shipment_id } = result.data;
-  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+  const back = `${base}/embarques/${shipment_id}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -366,7 +371,7 @@ export async function upsertReimbursable(formData: FormData) {
   const shipmentId = str(formData, "shipment_id");
   if (!UUID_RE.test(shipmentId)) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
-  const back = `${base}/embarques/${shipmentId}?tab=costos`;
+  const back = `${base}/embarques/${shipmentId}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -420,7 +425,7 @@ export async function deleteReimbursable(formData: FormData) {
   if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
   const { id, shipment_id } = result.data;
-  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+  const back = `${base}/embarques/${shipment_id}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -550,7 +555,7 @@ export async function submitForApproval(formData: FormData) {
   if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
   const { id, shipment_id } = result.data;
-  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+  const back = `${base}/embarques/${shipment_id}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -599,7 +604,7 @@ export async function approveCostSheet(formData: FormData) {
   if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
   const { id, shipment_id, comment } = result.data;
-  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+  const back = `${base}/embarques/${shipment_id}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -671,7 +676,7 @@ export async function returnCostSheet(formData: FormData) {
   if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
   const { id, shipment_id, comment } = result.data;
-  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+  const back = `${base}/embarques/${shipment_id}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -724,7 +729,7 @@ export async function removeCostSheetAdminCharge(formData: FormData) {
   if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
 
   const { id, shipment_id } = result.data;
-  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+  const back = `${base}/embarques/${shipment_id}?tab=cargos`;
 
   const tenant  = await tenantFromHost();
   if (!tenant) redirect("/");
@@ -744,4 +749,140 @@ export async function removeCostSheetAdminCharge(formData: FormData) {
   if (error) redirect(errUrl(back, "error_generico"));
   revalidatePath(back);
   redirect(okUrl(back, "hoja_cargo_admin_eliminado"));
+}
+
+// ── Hoja de costos estimados en cotizaciones ─────────────────────────────────
+
+export async function createOrGetQuoteCostSheet(formData: FormData) {
+  const base = await tenantBase();
+  const result = CreateQuoteCostSheetSchema.safeParse({ quote_id: str(formData, "quote_id") });
+  if (!result.success) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
+
+  const { quote_id } = result.data;
+  const back = `${base}/cotizaciones/${quote_id}`;
+
+  const tenant  = await tenantFromHost();
+  if (!tenant) redirect("/");
+  const supabase = await createClient();
+
+  const m = await requireCostAccess(supabase, tenant.id);
+  if (!m) redirect(errUrl(back, "sin_permiso_ver_costos"));
+
+  const { error } = await supabase.from("cost_sheets").upsert(
+    { tenant_id: tenant.id, quote_id },
+    { onConflict: "tenant_id,quote_id", ignoreDuplicates: true },
+  );
+
+  if (error) redirect(errUrl(back, "error_generico"));
+  revalidatePath(back);
+  redirect(okUrl(back, "hoja_creada"));
+}
+
+export async function upsertQuoteCostSheetLine(formData: FormData) {
+  const base    = await tenantBase();
+  const quoteId = str(formData, "quote_id");
+  const lineId  = str(formData, "id") || undefined;
+  if (!UUID_RE.test(quoteId)) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
+
+  const back = `${base}/cotizaciones/${quoteId}`;
+
+  const tenant  = await tenantFromHost();
+  if (!tenant) redirect("/");
+  const supabase = await createClient();
+
+  const m = await requireCostAccess(supabase, tenant.id);
+  if (!m) redirect(errUrl(back, "sin_permiso_ver_costos"));
+  if (!["owner","admin","manager","finance"].includes(m.role)) redirect(errUrl(back, "sin_permiso_hoja"));
+
+  const result = CostSheetLineSchema.safeParse({
+    cost_sheet_id:    str(formData, "cost_sheet_id"),
+    line_type:        str(formData, "line_type") || "expense",
+    cost_type:        "estimated",
+    charge_type_code: str(formData, "charge_type_code") || null,
+    description:      str(formData, "description"),
+    vendor_account_id: str(formData, "vendor_account_id") || null,
+    vendor_invoice_ref: str(formData, "vendor_invoice_ref") || null,
+    qty:              str(formData, "qty") || "1",
+    unit_cost:        str(formData, "unit_cost"),
+    currency:         str(formData, "currency") || "USD",
+    expense_date:     null,
+    payment_status:   "pending",
+    paid_at:          null,
+    paid_ref:         null,
+    rule_ref:         null,
+    notes:            str(formData, "notes") || null,
+    sort_order:       str(formData, "sort_order") || "0",
+  });
+
+  if (!result.success) redirect(errUrl(back, "error_generico"));
+  const d = result.data;
+
+  if (lineId && UUID_RE.test(lineId)) {
+    const { error } = await supabase
+      .from("cost_sheet_lines")
+      .update({
+        line_type:          d.line_type,
+        cost_type:          "estimated",
+        description:        d.description,
+        vendor_account_id:  d.vendor_account_id ?? null,
+        vendor_invoice_ref: d.vendor_invoice_ref ?? null,
+        qty:                d.qty,
+        unit_cost:          d.unit_cost,
+        currency:           d.currency,
+        notes:              d.notes ?? null,
+        sort_order:         d.sort_order,
+      })
+      .eq("id", lineId)
+      .eq("tenant_id", tenant.id);
+    if (error) redirect(errUrl(back, "error_generico"));
+  } else {
+    const { error } = await supabase.from("cost_sheet_lines").insert({
+      tenant_id:          tenant.id,
+      cost_sheet_id:      d.cost_sheet_id,
+      line_type:          d.line_type,
+      cost_type:          "estimated",
+      description:        d.description,
+      vendor_account_id:  d.vendor_account_id ?? null,
+      vendor_invoice_ref: d.vendor_invoice_ref ?? null,
+      qty:                d.qty,
+      unit_cost:          d.unit_cost,
+      currency:           d.currency,
+      notes:              d.notes ?? null,
+      sort_order:         d.sort_order,
+    });
+    if (error) redirect(errUrl(back, "error_generico"));
+  }
+
+  revalidatePath(back);
+  redirect(okUrl(back, "hoja_linea_guardada"));
+}
+
+export async function deleteQuoteCostSheetLine(formData: FormData) {
+  const base = await tenantBase();
+  const result = DeleteQuoteCostSheetLineSchema.safeParse({
+    id:       str(formData, "id"),
+    quote_id: str(formData, "quote_id"),
+  });
+  if (!result.success) redirect(errUrl(`${base}/cotizaciones`, "id_invalido"));
+
+  const { id, quote_id } = result.data;
+  const back = `${base}/cotizaciones/${quote_id}`;
+
+  const tenant  = await tenantFromHost();
+  if (!tenant) redirect("/");
+  const supabase = await createClient();
+
+  const m = await requireCostAccess(supabase, tenant.id);
+  if (!m) redirect(errUrl(back, "sin_permiso_ver_costos"));
+  if (!["owner","admin","manager","finance"].includes(m.role)) redirect(errUrl(back, "sin_permiso_hoja"));
+
+  const { error } = await supabase
+    .from("cost_sheet_lines")
+    .delete()
+    .eq("id", id)
+    .eq("tenant_id", tenant.id);
+
+  if (error) redirect(errUrl(back, "error_generico"));
+  revalidatePath(back);
+  redirect(okUrl(back, "hoja_linea_eliminada"));
 }

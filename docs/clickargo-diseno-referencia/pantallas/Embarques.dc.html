@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Embarques</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Embarques</h1>
+        <p style="margin: 0; font-size: 15px; color: #5A6178">42 activos · 5 con alertas · arrastra una tarjeta para cambiar de etapa</p>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+        <div role="group" aria-label="Vista" style="display: flex; background: #fff; border: 1px solid #E2E4DE; border-radius: 10px; padding: 4px">
+          <button style="border: 0; background: #283F88; color: #fff; border-radius: 7px; padding: 8px 14px; font-size: 14px; font-weight: 600">Tablero</button>
+          <button style="border: 0; background: transparent; color: #3B4260; border-radius: 7px; padding: 8px 14px; font-size: 14px; font-weight: 600">Lista</button>
+        </div>
+        <a href="EmbarqueNuevo.dc.html" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer">Nuevo embarque</a>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{types}}" as="t" hint-placeholder-count="7">
+        <button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="{{t.style}}">{{t.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="overflow-x: auto; padding-bottom: 8px">
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(220px, 1fr)); gap: 14px; min-width: 1360px">
+        <sc-for list="{{cols}}" as="c" hint-placeholder-count="6">
+          <section style="background: #E8EAE4; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 6px">
+              <h2 style="margin: 0; font-size: 14px; font-weight: 700">{{c.name}}</h2>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; background: #fff; border-radius: 10px; padding: 2px 8px">{{c.n}}</span>
+            </div>
+            <sc-for list="{{c.cards}}" as="k" hint-placeholder-count="2">
+              <a href="Embarque.dc.html" style="background: #fff; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; color: #0E1430; border: 1px solid #DCDFD6">
+                <div style="display: flex; justify-content: space-between; gap: 6px"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #283F88; font-weight: 600">{{k.ref}}</span><span style="{{k.flagStyle}}">{{k.flag}}</span></div>
+                <span style="font-size: 14px; font-weight: 600">{{k.client}}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #3B4260">{{k.route}}</span>
+                <div style="display: flex; justify-content: space-between; font-size: 13px; color: #5A6178; font-size: 12px"><span>{{k.load}}</span><span>{{k.eta}}</span></div>
+              </a>
+            </sc-for>
+          </section>
+        </sc-for>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { ty: 'Todos' }; }
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Embarques' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const types = ['Todos','Marítimo export','Marítimo import','Aéreo export','Aéreo import','Aduana','Transporte'].map((label) => {
+      const on = this.state.ty === label;
+      return { label, on: on ? 'true' : 'false', pick: () => this.setState({ ty: label }),
+        style: 'height:40px;padding:0 14px;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;' + (on ? 'background:#121C44;color:#fff;border:1px solid #121C44' : 'background:#fff;color:#3B4260;border:1px solid #D3D6CE') };
+    });
+    const flag = (f) => {
+      const t = { 'Vence hoy': ['#FDECEA','#A61B10'], 'Atrasado': ['#FDF1DC','#8A4B05'], 'IGRA': ['#EEF6DA','#4D6B0B'], '': ['transparent','transparent'] }[f];
+      return 'font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;white-space:nowrap;background:' + t[0] + ';color:' + t[1];
+    };
+    const card = (ref, client, route, load, eta, f = '') => ({ ref, client, route, load, eta, flag: f, flagStyle: flag(f) });
+    const cols = [
+      { name: 'Booking', cards: [card('BXTGME-000233','Textiles del Este','DOCAU → USNYC','2 × 40HC','ETD 6 dic'), card('BXTGAE-000052','Fresh Imports BV','SDQ → AMS','4 bultos','ETD 1 dic')] },
+      { name: 'En origen', cards: [card('BXTGME-000231','Agroindustrial Cibao','DOCAU → NLRTM','2 × 40HC','ETD 29 nov','Vence hoy'), card('BXTGMI-000205','Muebles Bávaro','USMIA → DOCAU','LCL 12 m³','ETD 30 nov')] },
+      { name: 'En tránsito', cards: [card('BXTGME-000224','Agroindustrial Cibao','DOCAU → NLRTM','2 × 40HC','ETA 12 dic'), card('BXTGMI-000201','Ferretería Ozama','CNSHA → DOHAI','1 × 20GP','ETA 2 dic'), card('BXTGAI-000077','Clínica Arroyo Hondo','MIA → SDQ','3 bultos','ETA 26 nov','Atrasado')] },
+      { name: 'En destino', cards: [card('BXTGMI-000199','Importadora Santiago','CNNGB → DOCAU','1 × 40HC','Llegó 25 nov')] },
+      { name: 'En aduana', cards: [card('BXTGMI-000198','Ferretería Ozama','Haina','1 × 20GP','Verificado','IGRA'), card('BXTA-000064','Agroindustrial Cibao','Caucedo','Despacho','Declarado')] },
+      { name: 'Entrega', cards: [card('BXTT-000041','Muebles Bávaro','Caucedo → Bávaro','1 × 40HC','Hoy 2:00 p. m.')] }
+    ].map((c) => ({ ...c, n: c.cards.length }));
+    return { nav, types, cols };
+  }
+
+}
+</script>
+</body>
+</html>

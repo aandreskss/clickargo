@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Entrar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <section aria-hidden="true" style="flex: 1 1 480px; background: #283F88; color: #fff; padding: 56px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; min-height: 360px">
+    <div style="display: flex; align-items: baseline; gap: 8px"><span style="font-weight: 800; font-size: 40px; color: #97BF27; letter-spacing: -1px">Box</span><span style="font-size: 14px; letter-spacing: 5px; font-weight: 600">TO GO</span></div>
+    <div style="display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; align-items: center; gap: 14px; font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 600">
+        <span>DOCAU</span>
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #C8F850"></span>
+        <span style="flex: 1; border-top: 2px dashed #6F83C4"></span>
+        <span style="width: 10px; height: 10px; border-radius: 50%; border: 2px solid #C8F850; box-sizing: border-box"></span>
+        <span>NLRTM</span>
+      </div>
+      <p style="margin: 0; font-size: 34px; font-weight: 800; line-height: 1.15; letter-spacing: -0.8px; max-width: 460px">Cada carga, de puerto a puerto, en un solo lugar.</p>
+    </div>
+    <span style="font-size: 13px; color: #C9D2EE">Con tecnología ClicKargo</span>
+  </section>
+
+  <section style="flex: 1 1 480px; display: flex; align-items: center; justify-content: center; padding: 48px 24px; box-sizing: border-box">
+    <div style="width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 22px">
+      <sc-if value="{{s1}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1; font-size: 30px">Entrar</h1><p style="margin: 0; font-size: 15px; color: #5A6178">Usa el correo con el que te invitaron.</p></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="em" style="font-size: 13px; font-weight: 600; color: #3B4260">Correo</label><input id="em" type="email" value="aandreskss@gmail.com" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><div style="display: flex; justify-content: space-between"><label for="pw" style="font-size: 13px; font-weight: 600; color: #3B4260">Contraseña</label><a href="#" style="font-size: 13px; font-weight: 600">¿La olvidaste?</a></div><input id="pw" type="password" value="contraseña" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+        <button onClick="{{go2}}" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; justify-content: center; height: 48px">Continuar</button>
+      </sc-if>
+      <sc-if value="{{s2}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1; font-size: 30px">Verifica que eres tú</h1><p style="margin: 0; font-size: 15px; color: #5A6178">Escribe el código de 6 dígitos de tu app de autenticación.</p></div>
+        <div role="group" aria-label="Código de verificación" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{digits}}" as="d" hint-placeholder-count="6"><input aria-label="{{d.l}}" value="{{d.v}}" maxlength="1" inputmode="numeric" style="height: 56px; border: 1px solid #D3D6CE; border-radius: 10px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 22px; font-weight: 600; background: #fff; min-width: 0"></sc-for>
+        </div>
+        <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; justify-content: center; height: 48px">Entrar</button>
+        <button onClick="{{go1}}" style="border: 0; background: transparent; color: #283F88; font-weight: 600; font-size: 14px; cursor: pointer">Volver</button>
+      </sc-if>
+      <span style="font-size: 12px; color: #5A6178; text-align: center">Acceso solo por invitación. Si no tienes cuenta, pídela al administrador de tu empresa.</span>
+    </div>
+  </section>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { s: 1 }; }
+  renderVals() {
+    return { s1: this.state.s === 1, s2: this.state.s === 2, go2: () => this.setState({ s: 2 }), go1: () => this.setState({ s: 1 }),
+      digits: ['4','8','1','','',''].map((v, i) => ({ v, l: 'Dígito ' + (i + 1) })) };
+  }
+
+}
+</script>
+</body>
+</html>

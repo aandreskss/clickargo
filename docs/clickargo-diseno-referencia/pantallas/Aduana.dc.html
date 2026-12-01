@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Aduana</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F3F0}
+a{color:#283F88;text-decoration:none}a:hover{color:#1B2C63}
+button,input,select,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: 'Albert Sans', system-ui, sans-serif; color: #0E1430; background: #F2F3F0">
+  <aside style="flex: 1 1 236px; max-width: 100%; background: #121C44; color: #fff; display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: #283F88; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #97BF27">Box</div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">BOXTOGO RD</span><span style="font-size: 11px; color: #A9B2D3; letter-spacing: 1.4px; text-transform: uppercase">Operaciones</span></div>
+    </div>
+    <nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{nav}}" as="item" hint-placeholder-count="10"><a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a></sc-for>
+    </nav>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 50%; background: #97BF27; color: #121C44; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px">AC</div>
+      <div style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Arnaldo Casadiego</span><span style="font-size: 12px; color: #A9B2D3">Dueño</span></div>
+    </div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1280px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1">Aduana</h1>
+        <p style="margin: 0; font-size: 15px; color: #5A6178">9 expedientes en curso · 2 listos para IGRA · vista del agente aduanal: solo los asignados</p>
+      </div>
+      <select aria-label="Agente aduanal" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; width: 240px"><option>Todos los agentes</option><option>Asignados a mí</option></select>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section aria-label="Expedientes" style="flex: 3 1 640px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; overflow: hidden">
+        <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 880px">
+            <thead><tr>
+              <th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; padding-left: 22px">Embarque</th>
+              <sc-for list="{{cols}}" as="c" hint-placeholder-count="7"><th style="padding: 10px 12px; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6178; text-align: left; white-space: nowrap; text-align: center; font-size: 11px">{{c}}</th></sc-for>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="6"><tr style="{{r.rowStyle}}">
+                <td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; padding-left: 22px"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: #283F88">{{r.ref}}</span><span style="font-size: 12px; color: #5A6178">{{r.c}}</span></div></td>
+                <sc-for list="{{r.cells}}" as="x" hint-placeholder-count="7"><td style="padding: 13px 12px; border-top: 1px solid #ECEDE8; vertical-align: middle; text-align: center"><span style="{{x.style}}">{{x.v}}</span></td></sc-for>
+              </tr></sc-for>
+            </tbody>
+          </table>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 22px; border-top: 1px solid #ECEDE8; font-size: 13px; color: #5A6178">
+          <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #283F88; margin-right: 6px"></span>Hecho (fecha)</span>
+          <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #97BF27; margin-right: 6px"></span>Siguiente paso</span>
+          <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #E8EBE2; margin-right: 6px"></span>Pendiente</span>
+        </div>
+      </section>
+
+      <aside aria-labelledby="t-ig" style="flex: 1 1 320px; min-width: 0; background: #fff; border: 1px solid #E2E4DE; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 12px; color: #5A6178; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600">Registrar IGRA</span>
+          <h2 id="t-ig" style="margin: 0; font-size: 17px; font-weight: 700; font-size: 20px">BXTGMI-000198</h2>
+          <span style="font-size: 13px; color: #5A6178">Ferretería Ozama · 1 × 20GP · Haina</span>
+        </div>
+        <p style="margin: 0; font-size: 14px; color: #3B4260; background: #F2F3F0; border-radius: 10px; padding: 12px 14px">El IGRA es la solicitud final de despacho. Al registrarlo, la carga queda liberada para el transportista y el cliente recibe el aviso.</p>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="ig" style="font-size: 13px; font-weight: 600; color: #3B4260">Número de IGRA</label><input id="ig" placeholder="Lo entrega la aduana" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit; font-family: 'IBM Plex Mono', monospace"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="igd" style="font-size: 13px; font-weight: 600; color: #3B4260">Fecha</label><input id="igd" type="date" value="2026-11-28" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><label for="tr" style="font-size: 13px; font-weight: 600; color: #3B4260">Transportista</label><select id="tr" style="height: 44px; border: 1px solid #D3D6CE; border-radius: 10px; padding: 0 14px; font-size: 15px; color: #0E1430; background: #fff; box-sizing: border-box; width: 100%; font-family: inherit"><option>Transporte propio Box To Go</option></select></div>
+        <button style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 10px; border: 0; background: #283F88; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; justify-content: center; background: #97BF27; color: #121C44; font-weight: 700">Registrar y liberar carga</button>
+      </aside>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'display:flex;align-items:center;padding:10px 12px;border-radius:8px;font-size:15px;font-weight:500;min-height:44px;box-sizing:border-box;';
+    const items = [['Inicio','Main'],['Clientes','Clientes'],['Cotizaciones','Cotizaciones'],['Embarques','Embarques'],['Masters','Masters'],['Aduana','Aduana'],['Almacenaje','Almacenaje'],['Facturación','Facturacion'],['Reportes','Reportes'],['Ajustes','Equipo']];
+    const nav = items.map(([label, file]) => ({ label, href: file + '.dc.html',
+      style: base + (label === 'Aduana' ? 'background:#283F88;color:#fff;box-shadow:inset 3px 0 0 #C8F850;' : 'color:#C7CDE4;') }));
+
+    const cols = ['Llegada', 'Declaración', 'Liquidación', 'Verificación', 'Sol. caja', 'IGRA', 'Despacho'];
+    const done = 'display:inline-block;min-width:54px;padding:4px 6px;border-radius:6px;background:#283F88;color:#fff;font-family:IBM Plex Mono,monospace;font-size:12px';
+    const nxt = 'display:inline-block;min-width:54px;padding:4px 6px;border-radius:6px;background:#97BF27;color:#121C44;font-weight:700;font-size:12px';
+    const pend = 'display:inline-block;width:54px;height:22px;border-radius:6px;background:#E8EBE2;vertical-align:middle';
+    const mk = (ref, c, dates, sel) => ({ ref, c, rowStyle: sel ? 'background:#F4F6FC' : '',
+      cells: cols.map((_, i) => i < dates.length ? { v: dates[i], style: done } : i === dates.length ? { v: 'Ahora', style: nxt } : { v: '', style: pend }) });
+    const rows = [
+      mk('BXTGMI-000198', 'Ferretería Ozama', ['18/11','19/11','20/11','27/11','27/11'], true),
+      mk('BXTA-000064', 'Agroindustrial Cibao', ['22/11','23/11','24/11','28/11']),
+      mk('BXTGMI-000199', 'Importadora Santiago', ['25/11','26/11']),
+      mk('BXTGAI-000079', 'Clínica Arroyo Hondo', ['26/11']),
+      mk('BXTGMI-000196', 'Muebles Bávaro', ['15/11','16/11','17/11','20/11','21/11','24/11']),
+      mk('BXTGMI-000201', 'Ferretería Ozama', [])
+    ];
+    return { nav, cols, rows };
+  }
+
+}
+</script>
+</body>
+</html>

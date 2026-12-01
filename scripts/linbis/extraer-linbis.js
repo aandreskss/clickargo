@@ -9,8 +9,13 @@
  * procedimientos de lectura account.list, quote.list, shipment.list y
  * port.search. No envía datos a ningún otro sitio.
  *
+ * El respaldo es "ligero": de los ~400 campos que Linbis devuelve por embarque
+ * solo guarda los que usa el importador (ver CAMPOS). Así pesa ~200 KB en vez
+ * de >1 MB, cabe en el límite de subida (4 MB) y viajan menos datos de clientes.
+ * Los decimales que Linbis manda como texto ("1200.50") se convierten a número.
+ *
  * Cómo usarlo:
- *   1. Inicia sesión en https://cargo.linbis.com con la cuenta de Box To Go.
+ *   1. Inicia sesión en https://cargo.linbis.com con la cuenta de la empresa.
  *   2. Abre la consola del navegador (F12 → Consola).
  *   3. Pega este archivo completo y pulsa Enter.
  *   4. Sube el JSON descargado en Clickargo → Ajustes → Importar → "Respaldo de Linbis".
@@ -28,6 +33,32 @@
 
   const PAGE_SIZE = 100;
   const MAX_PAGES = 200;
+
+  // Mismos campos que LinbisBackupSchema en web/src/lib/import/linbis-json.ts
+  const CAMPOS = {
+    accounts: [
+      "id", "accountNumber", "name", "legalName", "type", "status", "taxId", "taxIdType",
+      "email", "phone", "notes", "createdAt", "paymentTerm", "addresses", "roles",
+    ],
+    quotes: [
+      "id", "quoteNumber", "status", "mode", "operationType", "serviceType", "customerId",
+      "currencyId", "originPortId", "destinationPortId", "originPortName", "destinationPortName",
+      "validTo", "transitDays", "pieces", "grossWeightKg", "volumeCbm", "totalSell", "remarks",
+      "descriptionOfGoods", "createdAt",
+    ],
+    shipments: [
+      "id", "shipmentNumber", "fileNumber", "flowStageCode", "status", "mode", "operationType",
+      "shipmentType", "shipmentClass", "masterId", "houseSequence", "shipperId", "consigneeId",
+      "notifyPartyId", "billToId", "forwardingAgentId", "oceanCarrierId", "airlineId",
+      "originPortId", "destinationPortId", "originPortName", "destinationPortName", "vesselName",
+      "voyageNumber", "flightNumber", "bookingNumber", "mblNumber", "hblNumber", "mawbNumber",
+      "hawbNumber", "incotermId", "freightTerms", "sourceQuoteId", "pieces", "grossWeightKg",
+      "volumeCbm", "chargeableWeight", "serviceLevel", "etd", "eta", "atd", "ata", "createdAt",
+    ],
+  };
+  const NUMEROS = new Set([
+    "transitDays", "pieces", "grossWeightKg", "volumeCbm", "totalSell", "houseSequence", "chargeableWeight",
+  ]);
 
   async function query(proc, input) {
     const url = `/api/trpc/${proc}?batch=1&input=` +
@@ -51,10 +82,32 @@
     return out;
   }
 
-  // Campos que no deben salir de Linbis (tokens internos, ids de tenant)
-  const DROP = new Set(["securityKey", "tenantId"]);
-  const clean = (rows) =>
-    rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !DROP.has(k))));
+  function slim(rows, keys) {
+    return rows.map((r) => {
+      const o = {};
+      for (const k of keys) {
+        let v = r[k];
+        if (v === undefined || v === null) continue;
+        if (NUMEROS.has(k)) {
+          v = Number(v);
+          if (!Number.isFinite(v)) continue;
+        } else if (k === "paymentTerm") {
+          v = { name: v.name ?? null };
+        } else if (k === "addresses") {
+          v = v.slice(0, 1).map((a) => ({
+            line1: a.line1 ?? null, city: a.city ?? null, state: a.state ?? null,
+            postalCode: a.postalCode ?? null, countryCode: a.countryCode ?? null,
+          }));
+        } else if (k === "roles") {
+          v = v.map((x) => ({ role: String(x.role) }));
+        } else if (typeof v !== "string") {
+          v = String(v);
+        }
+        o[k] = v;
+      }
+      return o;
+    });
+  }
 
   console.log("Leyendo Linbis (solo lectura)…");
   const accounts  = await listAll("account.list");
@@ -81,9 +134,12 @@
       hits = await query("port.search", { query: id }).catch(() => []);
       hit = hits.find((p) => p.id === id);
     }
-    ports[id] = hit
-      ? { id, name: hit.name, countryId: hit.countryId, type: hit.type }
-      : { id, name, countryId: null, type: null };
+    ports[id] = {
+      id,
+      name: hit?.name ?? name ?? null,
+      countryId: hit?.countryId ?? null,
+      type: hit?.type ?? null,
+    };
   }
   console.log(`  puertos: ${Object.keys(ports).length}`);
 
@@ -91,14 +147,14 @@
     source: "linbis",
     version: 1,
     exportedAt: new Date().toISOString(),
-    counts: { accounts: accounts.length, quotes: quotes.length, shipments: shipments.length },
-    accounts: clean(accounts),
-    quotes: clean(quotes),
-    shipments: clean(shipments),
+    accounts: slim(accounts, CAMPOS.accounts),
+    quotes: slim(quotes, CAMPOS.quotes),
+    shipments: slim(shipments, CAMPOS.shipments),
     ports,
   };
 
-  const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
+  const json = JSON.stringify(backup);
+  const blob = new Blob([json], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `linbis-respaldo-${backup.exportedAt.slice(0, 10)}.json`;
@@ -107,5 +163,10 @@
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 
-  console.log("Listo:", backup.counts);
+  console.log("Listo:", {
+    cuentas: backup.accounts.length,
+    cotizaciones: backup.quotes.length,
+    embarques: backup.shipments.length,
+    kb: Math.round(json.length / 1024),
+  });
 })();

@@ -167,7 +167,7 @@ export const MSG = {
   import_lote_revertido:         "Importación deshecha. Los registros fueron eliminados.",
   import_mapeo_guardado:         "Mapeo de columnas guardado.",
   import_sin_permiso:            "Solo dueño o administrador puede importar datos.",
-  import_archivo_muy_grande:     "El archivo supera el límite de 10 MB.",
+  import_archivo_muy_grande:     "El archivo supera el límite de 4 MB.",
   import_demasiadas_filas:       "El CSV supera el límite de 50 000 filas.",
   import_tipo_invalido:          "Solo se permiten archivos CSV (.csv).",
   import_lote_no_encontrado:     "Lote de importación no encontrado.",

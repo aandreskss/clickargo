@@ -13,7 +13,7 @@ import type { ImportEntity, MappedRow, ParsedRow } from "@/lib/import/types";
 import { handleActionError } from "@/lib/action-error";
 import { tenantBase } from "@/lib/tenant-url";
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB — igual a serverActions.bodySizeLimit
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 

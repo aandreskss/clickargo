@@ -30,6 +30,7 @@ export interface ExpenseLine {
   qty:       number;
   unit_cost: number;
   currency:  Currency;
+  rule_ref?: string; // 'pct_facturacion' identifica el cargo administrativo
 }
 
 export interface ReimbursableLine {
@@ -49,13 +50,20 @@ export interface FinancialRule {
 // ── Tipos de salida ───────────────────────────────────────────────────────────
 
 export interface ProfitResult {
-  sale_usd:   number;
-  sale_dop:   number;
-  cost_usd:   number;
-  cost_dop:   number;
-  profit_usd: number;
+  sale_usd:                  number;
+  sale_dop:                  number;
+  cost_usd:                  number;
+  cost_dop:                  number;
+  admin_charge_usd:          number; // suma de líneas con rule_ref='pct_facturacion'
+  admin_charge_dop:          number;
+  profit_for_commission_usd: number; // = sale - all_costs (base de comisión)
+  profit_for_commission_dop: number;
+  profit_company_usd:        number; // = profit_for_commission + admin_charge (rentabilidad real)
+  profit_company_dop:        number;
+  margin_pct:                number | null; // basado en profit_company; null cuando venta = 0
+  // alias de backward compat — no eliminar
+  profit_usd: number; // = profit_for_commission_usd
   profit_dop: number;
-  margin_pct: number | null;  // null cuando venta = 0
 }
 
 export interface ReimbursableBalance {
@@ -137,11 +145,38 @@ export function calcProfit(
   );
   const cost_dop = round2(cost_legacy_dop + expense_dop);
 
-  const profit_usd = round2(sale_usd - cost_usd);
-  const profit_dop = round2(sale_dop - cost_dop);
-  const margin_pct = sale_usd === 0 ? null : round2((profit_usd / sale_usd) * 100);
+  // Separar líneas de cargo administrativo (rule_ref='pct_facturacion')
+  const admin_charge_usd = round2(
+    expenseLines
+      .filter(l => l.rule_ref === "pct_facturacion")
+      .reduce((s, l) => s + toUsd(l.qty * l.unit_cost, l.currency, rate), 0)
+  );
+  const admin_charge_dop = round2(
+    expenseLines
+      .filter(l => l.rule_ref === "pct_facturacion")
+      .reduce((s, l) => s + toDop(l.qty * l.unit_cost, l.currency, rate), 0)
+  );
 
-  return { sale_usd, sale_dop, cost_usd, cost_dop, profit_usd, profit_dop, margin_pct };
+  const profit_for_commission_usd = round2(sale_usd - cost_usd);
+  const profit_for_commission_dop = round2(sale_dop - cost_dop);
+  const profit_company_usd = round2(profit_for_commission_usd + admin_charge_usd);
+  const profit_company_dop = round2(profit_for_commission_dop + admin_charge_dop);
+
+  const margin_pct = sale_usd === 0 ? null : round2((profit_company_usd / sale_usd) * 100);
+
+  // backward compat aliases
+  const profit_usd = profit_for_commission_usd;
+  const profit_dop = profit_for_commission_dop;
+
+  return {
+    sale_usd, sale_dop,
+    cost_usd, cost_dop,
+    admin_charge_usd, admin_charge_dop,
+    profit_for_commission_usd, profit_for_commission_dop,
+    profit_company_usd, profit_company_dop,
+    margin_pct,
+    profit_usd, profit_dop,
+  };
 }
 
 // ── calcReimbursableBalance ───────────────────────────────────────────────────

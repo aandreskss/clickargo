@@ -339,6 +339,7 @@ export function CommandPalette({ onSearch }: { onSearch?: (q: string) => void })
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset intencional al abrir el modal
       setQuery("");
       setTimeout(() => inputRef.current?.focus(), 30);
     }

@@ -26,19 +26,20 @@ WITH venta AS (
     ROUND(SUM(
       CASE sc.currency
         WHEN 'USD' THEN sc.quantity * sc.unit_price
-        WHEN 'DOP' THEN sc.quantity * sc.unit_price / NULLIF(s.exchange_rate, 0)
+        WHEN 'DOP' THEN sc.quantity * sc.unit_price / NULLIF(t.exchange_rate, 0)
         ELSE sc.quantity * sc.unit_price
       END
     )::numeric, 2) AS venta_usd,
     ROUND(SUM(
       CASE sc.currency
-        WHEN 'USD' THEN sc.quantity * sc.unit_price * COALESCE(s.exchange_rate, 1)
+        WHEN 'USD' THEN sc.quantity * sc.unit_price * COALESCE(t.exchange_rate, 1)
         WHEN 'DOP' THEN sc.quantity * sc.unit_price
         ELSE sc.quantity * sc.unit_price
       END
     )::numeric, 2) AS venta_dop
   FROM public.shipment_charges sc
   JOIN public.shipments s ON s.id = sc.shipment_id
+  JOIN public.tenants   t ON t.id = s.tenant_id
   GROUP BY sc.tenant_id, sc.shipment_id
 ),
 costo_legacy AS (
@@ -49,13 +50,14 @@ costo_legacy AS (
     ROUND(SUM(
       CASE scc.currency
         WHEN 'USD' THEN scc.unit_cost * sc.quantity
-        WHEN 'DOP' THEN scc.unit_cost * sc.quantity / NULLIF(s.exchange_rate, 0)
+        WHEN 'DOP' THEN scc.unit_cost * sc.quantity / NULLIF(t.exchange_rate, 0)
         ELSE scc.unit_cost * sc.quantity
       END
     )::numeric, 2) AS costo_usd
   FROM public.shipment_charge_costs scc
   JOIN public.shipment_charges sc ON sc.id  = scc.shipment_charge_id
   JOIN public.shipments         s  ON s.id  = sc.shipment_id
+  JOIN public.tenants           t  ON t.id  = s.tenant_id
   GROUP BY scc.tenant_id, sc.shipment_id
 ),
 costo_hoja AS (
@@ -66,13 +68,14 @@ costo_hoja AS (
     ROUND(SUM(
       CASE csl.currency
         WHEN 'USD' THEN csl.qty * csl.unit_cost
-        WHEN 'DOP' THEN csl.qty * csl.unit_cost / NULLIF(s.exchange_rate, 0)
+        WHEN 'DOP' THEN csl.qty * csl.unit_cost / NULLIF(t.exchange_rate, 0)
         ELSE csl.qty * csl.unit_cost
       END
     )::numeric, 2) AS costo_usd
   FROM public.cost_sheet_lines csl
   JOIN public.cost_sheets cs ON cs.id = csl.cost_sheet_id
   JOIN public.shipments   s  ON s.id  = cs.shipment_id
+  JOIN public.tenants     t  ON t.id  = s.tenant_id
   GROUP BY csl.tenant_id, cs.shipment_id
 )
 SELECT
@@ -120,7 +123,8 @@ REVOKE INSERT, UPDATE, DELETE ON public.report_cost_sheets FROM authenticated;
 --    desde report_cost_sheets; los de pre_invoices se mantienen aquí.
 -- ══════════════════════════════════════════════════════════════════════════════
 
-CREATE OR REPLACE VIEW public.report_comisiones WITH (security_invoker = true) AS
+DROP VIEW IF EXISTS public.report_comisiones;
+CREATE VIEW public.report_comisiones WITH (security_invoker = true) AS
 SELECT
   pi.tenant_id,
   date_trunc('month', pi.sent_at AT TIME ZONE 'America/Santo_Domingo')::date AS mes,
@@ -165,7 +169,8 @@ GROUP BY
 --    Ambas fuentes requieren can_see_costs vía security_invoker.
 -- ══════════════════════════════════════════════════════════════════════════════
 
-CREATE OR REPLACE VIEW public.report_cxp WITH (security_invoker = true) AS
+DROP VIEW IF EXISTS public.report_cxp;
+CREATE VIEW public.report_cxp WITH (security_invoker = true) AS
 -- Fuente 1: costos 1:1 legacy (pre-M2)
 SELECT
   scc.tenant_id,

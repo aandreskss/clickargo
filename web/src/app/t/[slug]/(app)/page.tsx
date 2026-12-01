@@ -17,19 +17,26 @@ export default async function Inicio() {
   const base     = await tenantBase();
   const tenant   = await tenantFromHost();
 
+  // ── Membresía del usuario actual (usada en setup banner y hojas pendientes) ─
+  type MemRow = { role: string; can_approve_cost_sheets: boolean; can_see_costs: boolean };
+  let mem: MemRow | null = null;
+  if (tenant) {
+    const { data: { user: authUser } } = await supabase.auth.getUser();
+    if (authUser) {
+      const { data: memData } = await supabase
+        .from("memberships")
+        .select("role, can_approve_cost_sheets, can_see_costs")
+        .eq("tenant_id", tenant.id)
+        .eq("user_id", authUser.id)
+        .maybeSingle();
+      mem = memData as MemRow | null;
+    }
+  }
+
   // ── Banner de configuración inicial (solo owner/admin) ───────────────────
   const setupItems: SetupItem[] = [];
   if (tenant) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      const { data: mem } = await supabase
-        .from("memberships")
-        .select("role")
-        .eq("tenant_id", tenant.id)
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (mem?.role === "owner" || mem?.role === "admin") {
+    if (mem?.role === "owner" || mem?.role === "admin") {
         const [
           { count: prefixCount },
           { count: credCount },
@@ -56,12 +63,13 @@ export default async function Inicio() {
         if (!prefixOk) setupItems.push({ label: "Configura los prefijos de numeración", href: `${base}/ajustes/numeracion`  });
         if (!erpOk)    setupItems.push({ label: "Conecta tu sistema ERP",               href: `${base}/ajustes/integracion` });
         if (!teamOk)   setupItems.push({ label: "Invita a tu equipo",                   href: `${base}/ajustes/equipo`      });
-      }
     }
   }
 
   const today       = new Date().toISOString().split("T")[0];
+  // eslint-disable-next-line react-hooks/purity -- Server Component, renders once server-side
   const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+  // eslint-disable-next-line react-hooks/purity -- Server Component, renders once server-side
   const fiveDaysAgo  = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
 
   const [
@@ -158,6 +166,18 @@ export default async function Inicio() {
   const accName = (aid: string | null | undefined) =>
     accounts?.find((a) => a.id === aid)?.name ?? "—";
 
+  // ── Hojas de costos pendientes de aprobación ─────────────────────────────
+  const { data: pendingSheets } =
+    (mem?.can_approve_cost_sheets && mem?.can_see_costs && tenant)
+      ? await supabase
+          .from("cost_sheets")
+          .select("id, shipments(reference, id)")
+          .eq("tenant_id", tenant.id)
+          .eq("status", "pending_approval")
+          .order("submitted_at", { ascending: true })
+          .limit(5)
+      : { data: [] as { id: string; shipments: { reference: string; id: string } | null }[] };
+
   const allEmpty =
     !etaVencidos?.length &&
     !detenidos?.length &&
@@ -165,7 +185,8 @@ export default async function Inicio() {
     !borradores?.length &&
     !sugerencias?.length &&
     !almacenajeConUrgencia.length &&
-    !(almacenajeSinCargo ?? []).length;
+    !(almacenajeSinCargo ?? []).length &&
+    !(pendingSheets ?? []).length;
 
   return (
     <div className="space-y-6">
@@ -416,6 +437,32 @@ export default async function Inicio() {
                   </Card>
                 ))}
               </div>
+            </section>
+          )}
+
+          {/* Hojas pendientes de aprobación */}
+          {(pendingSheets ?? []).length > 0 && (
+            <section>
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--color-warning)]">
+                Hojas pendientes de aprobación ({pendingSheets!.length})
+              </h2>
+              <Card>
+                <ul className="divide-y divide-[var(--color-border)]">
+                  {pendingSheets!.map((s) => {
+                    const shipment = s.shipments as { reference: string; id: string } | null;
+                    return (
+                      <li key={s.id} className="py-2">
+                        <a
+                          href={`${base}/embarques/${shipment?.id}?tab=costos`}
+                          className="text-sm text-[var(--color-primary)] hover:underline"
+                        >
+                          {shipment?.reference ?? "Sin referencia"}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
             </section>
           )}
         </div>

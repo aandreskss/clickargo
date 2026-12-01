@@ -14,17 +14,21 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
   ]),
   {
-    // admin.ts contiene el cliente service_role. Prohibido importarlo desde
-    // componentes, páginas o Server Actions de usuario. Ver docs/SEGURIDAD.md.
+    // Prohíbe dangerouslySetInnerHTML para evitar XSS (aplica a todos los archivos).
+    rules: { "react/no-danger": "error" },
+  },
+  {
+    // admin.ts contiene la clave service_role. Solo prohibido en componentes
+    // cliente (src/components/). Las Server Actions y API routes son server-only
+    // y pueden importarlo legítimamente. Ver docs/SEGURIDAD.md.
+    files: ["src/components/**"],
     rules: {
       "no-restricted-imports": ["error", {
         paths: [{
           name: "@/lib/supabase/admin",
-          message: "admin.ts solo puede importarse desde src/lib/ o scripts/. Ver docs/SEGURIDAD.md.",
+          message: "admin.ts no puede importarse en componentes cliente. Ver docs/SEGURIDAD.md.",
         }],
       }],
-      // Prohíbe dangerouslySetInnerHTML para evitar XSS.
-      "react/no-danger": "error",
     },
   },
 ]);

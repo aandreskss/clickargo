@@ -15,9 +15,11 @@ export const CreateShipmentStep1Schema = z.object({
 
 // ── Paso 2: Ruta, carga y contenedores ────────────────────────────────────────
 export const UpdateShipmentStep2Schema = z.object({
-  id:                  UUID,
-  origin_port_id:      z.string().min(2).max(10).optional().or(z.literal("")),
-  destination_port_id: z.string().min(2).max(10).optional().or(z.literal("")),
+  id:                       UUID,
+  origin_port_id:           z.string().min(2).max(10).optional().or(z.literal("")),
+  origin_port_id_tce_id:    UUID.optional().or(z.literal("")),
+  destination_port_id:      z.string().min(2).max(10).optional().or(z.literal("")),
+  destination_port_id_tce_id: UUID.optional().or(z.literal("")),
   incoterm:            z.string().max(5).optional().or(z.literal("")),
   carrier_account_id:  UUID.optional().or(z.literal("")),
   cargo_description:   optText(1000),

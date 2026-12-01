@@ -28,6 +28,7 @@ import {
   createOrGetCostSheet, upsertCostSheetLine, deleteCostSheetLine,
   applyFinancialCosts, closeCostSheet, reopenCostSheet,
   upsertReimbursable, deleteReimbursable,
+  submitForApproval, approveCostSheet, returnCostSheet,
 } from "@/app/actions/cost-sheets";
 import { calcProfit, calcReimbursableBalance } from "@/lib/cost-sheet-math";
 import { SendEmailTrigger } from "@/components/send-email-trigger";
@@ -67,8 +68,9 @@ export default async function FichaEmbarque({
   ] = await Promise.all([
     supabase.from("shipments")
       .select(`id, number, stage_key, mode, direction,
-               origin_port_id, destination_port_id, incoterm,
-               carrier_account_id, booking_number, bl_number,
+               origin_port_id, origin_port_tce_id,
+               destination_port_id, destination_port_tce_id,
+               incoterm, carrier_account_id, booking_number, bl_number,
                vessel_or_flight, voyage, etd, eta, atd, ata,
                cargo_description, packages, weight_kg, volume_cbm, exchange_rate,
                customer_reference, notes, internal_notes,
@@ -130,24 +132,28 @@ export default async function FichaEmbarque({
     ship.origin_agent_account_id,
   ].filter(Boolean) as string[];
 
-  const portCodes = [ship.origin_port_id, ship.destination_port_id].filter(Boolean) as string[];
+  const portCodes  = [ship.origin_port_id, ship.destination_port_id].filter(Boolean) as string[];
+  const tcePorts   = [ship.origin_port_tce_id, ship.destination_port_tce_id].filter(Boolean) as string[];
 
   // Verificar can_see_costs para el tab de Cargos
   const { data: membership } = await supabase
     .from("memberships")
-    .select("can_see_costs, role")
+    .select("can_see_costs, can_approve_cost_sheets, role")
     .eq("tenant_id", tenant.id)
     .eq("user_id", user!.id)
     .maybeSingle();
   const canSeeCosts = membership?.can_see_costs === true;
 
-  const [{ data: relatedAccounts }, { data: ports }, { data: shipmentDocs }] = await Promise.all([
+  const [{ data: relatedAccounts }, { data: ports }, { data: tcePortEntries }, { data: shipmentDocs }] = await Promise.all([
     accountIds.length > 0
       ? supabase.from("accounts").select("id, name, email").in("id", accountIds)
       : Promise.resolve({ data: [] as { id: string; name: string; email: string | null }[] }),
     portCodes.length > 0
       ? supabase.from("ports").select("code, name, country_code").in("code", portCodes)
       : Promise.resolve({ data: [] as { code: string; name: string; country_code: string }[] }),
+    tcePorts.length > 0
+      ? supabase.from("tenant_catalog_entries").select("id, code, name").in("id", tcePorts)
+      : Promise.resolve({ data: [] as { id: string; code: string; name: string }[] }),
     supabase.from("shipment_documents")
       .select("id, title, kind, mime_type, size_bytes, visible_to_customer, created_at, uploaded_by")
       .eq("shipment_id", id)
@@ -203,19 +209,36 @@ export default async function FichaEmbarque({
     .order("in_date");
 
   // Datos del tab Costos (gated on canSeeCosts)
-  let costSheet:      { id: string; status: string; closed_at: string | null; closed_by: string | null; close_notes: string | null; created_at: string } | null = null;
+  let costSheet:      { id: string; status: string; closed_at: string | null; closed_by: string | null; close_notes: string | null; created_at: string; submitted_by: string | null; submitted_at: string | null; returned_comment: string | null } | null = null;
   let costSheetLines: Array<{ id: string; cost_sheet_id: string; line_type: string; charge_type_code: string | null; description: string; vendor_account_id: string | null; vendor_invoice_ref: string | null; qty: number; unit_cost: number; currency: string; expense_date: string | null; payment_status: string; paid_at: string | null; paid_ref: string | null; rule_ref: string | null; notes: string | null; sort_order: number }> | null = null;
   let reimbursables:  Array<{ id: string; reimbursable_type: string; description: string; vendor_account_id: string | null; amount: number; currency: string; expense_date: string | null; notes: string | null; sort_order: number }> | null = null;
   let financialRules: Array<{ rule_key: string; enabled: boolean; rate: number | null; fixed_amount: number | null; currency: string | null }> | null = null;
+  // N1: config comercial y estado de aprobación
+  let commercialConfig: { allow_self_approval: boolean } | null = null;
+  let submittedByCurrentUser = false;
 
   if (canSeeCosts) {
     const { data: cs } = await supabase
       .from("cost_sheets")
-      .select("id, status, closed_at, closed_by, close_notes, created_at")
+      .select("id, status, closed_at, closed_by, close_notes, created_at, submitted_by, submitted_at, returned_comment")
       .eq("shipment_id", id)
       .eq("tenant_id", tenant.id)
       .maybeSingle();
     costSheet = cs;
+
+    if (cs) {
+      // N1: config comercial para allow_self_approval
+      const { data: ccData } = await supabase
+        .from("tenant_commercial_config")
+        .select("allow_self_approval")
+        .eq("tenant_id", tenant.id)
+        .maybeSingle();
+      commercialConfig = ccData;
+
+      // N1: determinar si el usuario actual envió la hoja
+      const { data: { user: currentUser } } = await supabase.auth.getUser();
+      submittedByCurrentUser = cs.submitted_by === currentUser?.id;
+    }
 
     const [linesRes, reimRes, rulesRes] = await Promise.all([
       cs
@@ -243,7 +266,11 @@ export default async function FichaEmbarque({
 
   const accountName = (aid: string | null | undefined) =>
     relatedAccounts?.find((a) => a.id === aid)?.name ?? "—";
-  const portName = (code: string | null | undefined) => {
+  const portName = (code: string | null | undefined, tceId?: string | null) => {
+    if (tceId) {
+      const t = tcePortEntries?.find((e) => e.id === tceId);
+      if (t) return `${t.name} (${t.code})`;
+    }
     const p = ports?.find((p) => p.code === code);
     return p ? `${p.name} (${p.country_code})` : (code ?? "—");
   };
@@ -334,7 +361,7 @@ export default async function FichaEmbarque({
           </div>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
             {accountName(ship.account_id)} ·{" "}
-            {portName(ship.origin_port_id)} → {portName(ship.destination_port_id)} ·{" "}
+            {portName(ship.origin_port_id, ship.origin_port_tce_id)} → {portName(ship.destination_port_id, ship.destination_port_tce_id)} ·{" "}
             {modeLabel} — {dirLabel}
           </p>
         </div>
@@ -383,11 +410,11 @@ export default async function FichaEmbarque({
             </div>
             <div>
               <dt className="font-medium text-[var(--color-text-muted)]">Puerto de origen</dt>
-              <dd className="text-[var(--color-text)]">{portName(ship.origin_port_id)}</dd>
+              <dd className="text-[var(--color-text)]">{portName(ship.origin_port_id, ship.origin_port_tce_id)}</dd>
             </div>
             <div>
               <dt className="font-medium text-[var(--color-text-muted)]">Puerto de destino</dt>
-              <dd className="text-[var(--color-text)]">{portName(ship.destination_port_id)}</dd>
+              <dd className="text-[var(--color-text)]">{portName(ship.destination_port_id, ship.destination_port_tce_id)}</dd>
             </div>
             {ship.incoterm && (
               <div>
@@ -1564,6 +1591,38 @@ export default async function FichaEmbarque({
                     </div>
                   </dl>
 
+                  {/* N1 — Breakdown de ganancias */}
+                  <div className="mt-4 p-4 space-y-1 text-sm rounded-[var(--radius)] border border-[var(--color-border)]">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--color-text-muted)]">Venta total</span>
+                      <span>${profit.sale_usd.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--color-text-muted)]">Costos directos</span>
+                      <span>-${(profit.cost_usd - profit.admin_charge_usd).toFixed(2)}</span>
+                    </div>
+                    {profit.admin_charge_usd > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-[var(--color-text-muted)]">Cargo administrativo</span>
+                        <span>-${profit.admin_charge_usd.toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div className="border-t border-[var(--color-border)] pt-1 mt-1 space-y-1">
+                      <div className="flex justify-between font-medium">
+                        <span>Ganancia empresa</span>
+                        <span className={profit.profit_company_usd >= 0 ? "text-[var(--color-success-text)]" : "text-[var(--color-danger)]"}>
+                          ${profit.profit_company_usd.toFixed(2)}
+                        </span>
+                      </div>
+                      {profit.admin_charge_usd > 0 && (
+                        <div className="flex justify-between text-[var(--color-text-muted)]">
+                          <span>Ganancia p/ comisión</span>
+                          <span>${profit.profit_for_commission_usd.toFixed(2)}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   {/* Alerta saldo reembolsable negativo */}
                   {reimBalance.is_negative && (
                     <div className="mt-4 rounded-[var(--radius)] border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/5 p-3 text-sm text-[var(--color-danger)]">
@@ -1571,6 +1630,68 @@ export default async function FichaEmbarque({
                       El cliente le debe a la empresa ese monto.
                     </div>
                   )}
+
+                  {/* N1 — Estado de aprobación y botones de flujo */}
+                  <div className="mt-4 border-t border-[var(--color-border)] pt-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {costSheet.status === "draft" && (
+                        <Badge color="default">Borrador</Badge>
+                      )}
+                      {costSheet.status === "pending_approval" && (
+                        <Badge color="warning">Pendiente de aprobación</Badge>
+                      )}
+                      {costSheet.status === "closed" && (
+                        <Badge color="success">Cerrada</Badge>
+                      )}
+                      {costSheet.status === "returned" && (
+                        <Badge color="danger">Devuelta</Badge>
+                      )}
+
+                      {/* Enviar a aprobación: draft + can_see_costs */}
+                      {costSheet.status === "draft" && canSeeCosts && (
+                        <form action={submitForApproval}>
+                          <input type="hidden" name="id" value={costSheet.id} />
+                          <input type="hidden" name="shipment_id" value={id} />
+                          <Button variant="secondary" type="submit">Enviar a aprobación</Button>
+                        </form>
+                      )}
+
+                      {/* Aprobar / Devolver: pending_approval + can_approve_cost_sheets */}
+                      {costSheet.status === "pending_approval" && membership?.can_approve_cost_sheets && (
+                        <>
+                          {(commercialConfig?.allow_self_approval || !submittedByCurrentUser) && (
+                            <form action={approveCostSheet}>
+                              <input type="hidden" name="id" value={costSheet.id} />
+                              <input type="hidden" name="shipment_id" value={id} />
+                              <Button type="submit">Aprobar</Button>
+                            </form>
+                          )}
+                          <form action={returnCostSheet} className="flex gap-2 items-end">
+                            <input type="hidden" name="id" value={costSheet.id} />
+                            <input type="hidden" name="shipment_id" value={id} />
+                            <Field label="" name="comment" placeholder="Motivo de devolución..." required={false} />
+                            <Button variant="secondary" type="submit">Devolver</Button>
+                          </form>
+                        </>
+                      )}
+
+                      {/* Reenviar: returned + fue el que envió */}
+                      {costSheet.status === "returned" && submittedByCurrentUser && (
+                        <form action={submitForApproval}>
+                          <input type="hidden" name="id" value={costSheet.id} />
+                          <input type="hidden" name="shipment_id" value={id} />
+                          <Button variant="secondary" type="submit">Reenviar a aprobación</Button>
+                        </form>
+                      )}
+                    </div>
+
+                    {/* Comentario de devolución */}
+                    {costSheet.status === "returned" && costSheet.returned_comment && (
+                      <div className="mt-2">
+                        <Notice error={`Motivo de devolución: ${costSheet.returned_comment}`} />
+                      </div>
+                    )}
+                  </div>
 
                   {/* Acciones: cerrar / reabrir */}
                   {canCloseCosts && (

@@ -29,9 +29,10 @@ export default async function NuevoMasterPage({
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
 
-  const [{ data: accounts }, { data: ports }] = await Promise.all([
+  const [{ data: accounts }, { data: ports }, { data: tenantPorts }] = await Promise.all([
     supabase.from("accounts").select("id, name, kind").in("kind", ["carrier"]).order("name"),
     supabase.from("ports").select("code, name, country_code, type, is_featured").order("is_featured", { ascending: false }).order("name").limit(300),
+    supabase.from("tenant_catalog_entries").select("id, code, name, metadata").eq("entry_type", "port").eq("active", true),
   ]);
 
   const carrierOptions = [
@@ -112,12 +113,16 @@ export default async function NuevoMasterPage({
               name="origin_port_id"
               label="Puerto / aeropuerto de origen"
               initialPorts={(ports ?? []) as Port[]}
+              tenantPorts={tenantPorts ?? []}
+              addEntryPath={`${base}/ajustes/catalogo?tab=propios&entry_type=port`}
               required={false}
             />
             <PortSelect
               name="destination_port_id"
               label="Puerto / aeropuerto de destino"
               initialPorts={(ports ?? []) as Port[]}
+              tenantPorts={tenantPorts ?? []}
+              addEntryPath={`${base}/ajustes/catalogo?tab=propios&entry_type=port`}
               required={false}
             />
           </div>

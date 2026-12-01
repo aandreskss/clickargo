@@ -15,6 +15,11 @@ function ajustesTabs(slug: string) {
     { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
     { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },
     { value: "importar",       label: "Importar",       href: `/t/${slug}/ajustes/importar`       },
+    { value: "almacenes",      label: "Almacenes",      href: `/t/${slug}/ajustes/almacenes`      },
+    { value: "navieras",       label: "Navieras",       href: `/t/${slug}/ajustes/navieras`       },
+    { value: "documentos",     label: "Documentos",     href: `/t/${slug}/ajustes/documentos`     },
+    { value: "catalogo",       label: "Catálogo",       href: `/t/${slug}/ajustes/catalogo`       },
+    { value: "comercial",      label: "Comercial",      href: `/t/${slug}/ajustes/comercial`      },
   ];
 }
 

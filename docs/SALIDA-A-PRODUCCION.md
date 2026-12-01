@@ -1,8 +1,9 @@
 # Salida a Producción — Clickargo Logística SaaS
 
-> **Versión:** CIERRE 9 (2026-11-29)  
+> **Versión:** M4 (2026-11-30) — CIERRE 9 + M1-M3 + Verificación multiempresa  
 > **Preparado por:** Equipo técnico Clickargo  
-> **Primer cliente:** Box To Go RD (boxtogo)
+> **Primer cliente:** Box To Go RD (boxtogo)  
+> **Empresa demo E2E:** Demo Cargo RD (demo-cargo)
 
 ---
 
@@ -40,6 +41,11 @@ Todos los tests se corren con `psql -v ON_ERROR_STOP=1 -f <archivo>.sql` contra 
 | `21_cierre4.sql` | Vistas de reportes operativos C4 | ✅ Listo |
 | `22_portal_isolation.sql` | Aislamiento portal (token_hash, invitaciones) | ✅ Listo |
 | `T23_cierre9.sql` | **Auditoría final** T1/T2/T7 Cierres 3-9 | ✅ Listo |
+| `25_airlines_catalog.sql` | Catálogo global airlines/airports: RLS, REVOKE DML, anon bloqueado, aislamiento handlers | ✅ Listo |
+| `26_carrier_templates.sql` | Plantillas de navieras: RLS, anon, aislamiento tenant, CHECK operation | ✅ Listo |
+| `27_warehouses_v2.sql` | Almacenes V2: 7 columnas nuevas, RLS en wdr/wca, anon bloqueado, aislamiento | ✅ Listo |
+| `28_template_versions.sql` | Versiones de plantillas: RLS, columnas V2, FK template_version_id, CHECK tv_has_content | ✅ Listo |
+| `29_catalog_proposals.sql` | Propuestas catálogo: RLS, aislamiento tenant, UPDATE bloqueado para authenticated | ✅ Listo |
 
 **Para ejecutar todos:**
 ```bash
@@ -55,12 +61,13 @@ done
 |-------|-----------|
 | `npx tsc --noEmit` | ✅ 0 errores |
 | `npx eslint src/` | ✅ 0 errores |
-| `npx vitest run` | ✅ 193 tests verdes |
+| `npx vitest run` | ✅ 237 tests verdes |
 | `npm audit --audit-level=high` | ✅ 0 vulnerabilidades altas/críticas |
 | `node scripts/check-bundle-secrets.mjs` | ✅ 0 secretos en el bundle |
 | `gitleaks` | ✅ 0 secretos en el historial git |
-| Playwright E2E (escritorio) | ✅ 10 flows — skip graceful sin staging |
+| Playwright E2E (escritorio) | ✅ 12 flows — skip graceful sin staging |
 | Playwright E2E (mobile 375px) | ✅ Mismo conjunto en mobile-chrome |
+| Aislamiento M3 por API (12-aislamiento-api.spec.ts) | ✅ 20 checks REST por tabla nueva |
 
 **Nota sobre `npm audit`:** Hay 2 vulnerabilidades de severidad **moderada** en `exceljs → uuid` (GHSA-w5hq-g745-h8pq). No son altas/críticas. El fix requiere degradar exceljs a 3.4.0 (breaking change en funciones que no usamos). Se acepta el riesgo moderado; revisar en la próxima actualización de dependencias.
 
@@ -77,7 +84,7 @@ done
 
 ### 2.1 Seguridad
 
-- **RLS (T1):** 25 tests validan que toda tabla tiene RLS con políticas de aislamiento por tenant.
+- **RLS (T1):** 30 tests validan que toda tabla tiene RLS con políticas de aislamiento por tenant (incluye M3: airlines_catalog, carrier_templates, warehouses_v2, template_versions, catalog_proposals).
 - **Auditoría (T2):** Triggers de auditoría en todas las tablas de negocio críticas. `audit_log` y `security_events` son append-only (triggers deny_mutation).
 - **Intrusión (T7):** Funciones SECURITY DEFINER con `search_path=''`; anon sin acceso a datos de negocio; vistas de reportes como `security_invoker`; aislamiento validado por código SQL directo.
 - **CSP/Headers:** Verificados en test `10-security.spec.ts` (Content-Security-Policy, X-Content-Type-Options, frame-ancestors).
@@ -105,7 +112,15 @@ done
 - Portal del cliente + tracking link (sin sesión) ✅
 - Reportes (8 tipos + CSV/XLSX/XML) ✅
 - Importador CSV (Linbis) ✅
-- 10 flows E2E en escritorio + mobile (375px) ✅
+- 12 flows E2E en escritorio + mobile (375px) ✅
+- **M3 — Catálogo global** (airlines, airports, airline_airports): solo lectura para autenticados; REVOKE DML; seed en migración 0052 ✅
+- **M3 — Plantillas de navieras** (carrier_charge_templates + lines): por empresa, por operación, copiables al cost_sheet ✅
+- **M3 — Almacenes V2**: 7 campos nuevos (min_days, notice_hours, surcharge_pct, etc.); requisitos documentales; autorizaciones por cliente ✅
+- **M3 — Plantillas de documentos V2**: editor de bloques + subida .docx (máx. 5 MB, sin macros); versionado; generación PDF/docx desde embarque ✅
+- **M3 — Catálogo propio** (tenant_catalog_entries): aeropuertos, puertos, navieras, incoterms por empresa ✅
+- **M3 — Propuestas al catálogo global** (catalog_proposals): empresa propone, superadmin aprueba/rechaza ✅
+- **M4 — Demo Cargo E2E**: flujo completo ficticio para pruebas sin datos de Box To Go ✅
+- **M4 — Aislamiento API**: 20 checks REST verifican que RLS bloquea acceso cruzado en todas las tablas M1-M3 ✅
 
 ---
 
@@ -301,7 +316,116 @@ ORDER BY created_at DESC;
 
 ---
 
-## 6. Checklist de GO LIVE
+## 6. Alta de empresa nueva (onboarding)
+
+Proceso estándar para incorporar un nuevo cliente (forwarder) a la plataforma.
+
+### 6.1 Paso 1 — Crear el tenant (superadmin)
+
+1. Iniciar sesión en `/admin` con cuenta superadmin (requiere MFA).
+2. Click **Nueva empresa** → completar:
+   - **Nombre:** nombre legal de la empresa
+   - **Slug:** identificador único (minúsculas, sin espacios, sin tildes). Ej: `mitenant`
+   - **País:** `DO` (República Dominicana) u otro código ISO 3166-1 alpha-2
+   - **Correo del owner:** email del responsable técnico de la empresa
+3. Click **Crear empresa** → el sistema:
+   - Crea la fila en `public.tenants`
+   - Llama `private.seed_stage_definitions_internal()` (etapas de embarque)
+   - Llama `private.seed_default_warehouses_internal()` (Rodemsa, Global Storage, Antillean)
+   - Genera la invitación para el owner (válida 7 días)
+
+> Si el slug ya existe (en `public.tenants` o `public.reserved_slugs`), el sistema lo rechaza.
+
+### 6.2 Paso 2 — Activar el primer usuario (owner)
+
+El owner recibe el correo de invitación con un link de activación.
+
+**Si el correo no llega o hay que hacerlo manualmente:**
+```sql
+-- En SQL Editor de Supabase (staging/producción):
+
+-- 1. Crear usuario en auth.users (si no existe)
+-- (Usar "Create User" en Supabase Auth Dashboard → email + contraseña temporal)
+
+-- 2. Confirmar email
+UPDATE auth.users
+SET email_confirmed_at = now()
+WHERE email = 'owner@empresa.com';
+
+-- 3. Insertar membresía como owner
+-- (Supabase Dashboard → Table Editor → memberships → Insert row)
+-- tenant_id: UUID del tenant recién creado
+-- user_id:   UUID del auth.user
+-- role:      'owner'
+-- is_active: true
+```
+
+### 6.3 Paso 3 — Configuración inicial (owner)
+
+El owner inicia sesión, configura MFA TOTP y completa el asistente de configuración:
+
+| Ajuste | Dónde | Qué configurar |
+|--------|-------|----------------|
+| Empresa | `/ajustes/empresa` | Logo, nombre, RNC/tax ID, dirección, correo |
+| Numeración | `/ajustes/numeracion` | Prefijos COT-, EMB-, etc. por tipo de servicio |
+| Equipo | `/ajustes/equipo` | Invitar miembros (email → rol) |
+| Cargos | `/ajustes/cargos` | Revisar catálogo global (read-only) |
+| Finanzas | `/ajustes/finanzas` | Tasa de banco, comisiones por vendedor |
+| Almacenes | `/ajustes/almacenes` | Ajustar tarifas y días libres de los 3 defaults |
+| Navieras | `/ajustes/navieras` | Crear plantillas de cargos por naviera/operación |
+| Documentos | `/ajustes/documentos` | Subir plantilla .docx o crear con editor de bloques |
+| Catálogo | `/ajustes/catalogo` | Añadir puertos/aeropuertos propios; proponer al global |
+| Integración | `/ajustes/integracion` | Credenciales ERP, tracking, correo |
+
+### 6.4 Paso 4 — Seed de datos M3 (opcional, privados)
+
+Si la empresa tiene datos preconfigurados (handlers, plantillas de navieras, plantillas de documentos):
+
+```bash
+# NUNCA ejecutar sin el archivo datos-privados/<slug>-m3.json
+# El archivo debe estar en .gitignore
+
+npx tsx scripts/seed-m3-tenant.ts --tenant=<slug>
+```
+
+El script:
+- Lee `datos-privados/<slug>-m3.json` (handlers, carrier_templates, document_templates)
+- Resuelve IDs de aeropuertos/aerolíneas por código IATA
+- Usa `upsert` → idempotente (se puede correr varias veces sin duplicar)
+- Nunca loguea datos privados
+
+### 6.5 Paso 5 — Importar historial (opcional)
+
+Si la empresa tiene datos históricos en Linbis o similar:
+```
+Ajustes → Importar → Subir CSV → Mapear columnas → Vista previa → Confirmar
+```
+Ver `docs/IMPORTADOR.md` para formato de columnas.
+
+### 6.6 Verificación post-alta
+
+```bash
+# Smoke test manual para la empresa nueva:
+# 1. Login como owner → Dashboard → sin errores
+# 2. Crear cliente de prueba
+# 3. Crear cotización de prueba (ocean_import, USD)
+# 4. Enviar cotización → aceptar → convertir a embarque
+# 5. Agregar cargo → generar prefactura → descargar PDF
+# 6. Verificar que el número sigue el prefijo configurado (ej: COT-000001, EMB-000001)
+# 7. Verificar que Box To Go (boxtogo) NO ve datos de esta empresa nueva y viceversa
+```
+
+### 6.7 Requisitos para ir a producción
+
+- [ ] Dominio/subdominio configurado en Vercel (si se usa modo subdominio)
+- [ ] `NEXT_PUBLIC_ROOT_DOMAIN` apunta al dominio correcto
+- [ ] Auth Hook activo (bloquea registro self-service)
+- [ ] MFA configurado en Supabase Auth para la organización
+- [ ] Variables de entorno completas (ver §3.2)
+
+---
+
+## 7. Checklist de GO LIVE
 
 ```
 PRE-DEPLOY (un día antes):
@@ -315,9 +439,11 @@ PRE-DEPLOY (un día antes):
 
 MIGRACIÓN:
 [ ] `supabase db dump` de producción vacía (pre-migración)
-[ ] Aplicar migraciones 0001–0046 en orden: `supabase db push`
-[ ] Correr T23_cierre9.sql y verificar "TODOS LOS TESTS PASARON"
+[ ] Aplicar migraciones 0001–0057 en orden: `supabase db push`
+[ ] Correr T23_cierre9.sql y 25–29_*.sql, verificar "TODOS LOS TESTS PASARON"
 [ ] Seed del tenant Box To Go: ejecutar `admin_create_tenant()` vía SQL Editor
+[ ] Configurar prefijos Box To Go en tenant_prefix_config (BXCT, BXTGME, BXTGMI, etc.)
+[ ] Seed privado M3: `npx tsx scripts/seed-m3-tenant.ts --tenant=boxtogo` (desde datos-privados/)
 
 DATOS:
 [ ] Importar CSV de Linbis en staging (verificar conteos vs Linbis)
@@ -340,4 +466,4 @@ SIGN-OFF:
 
 ---
 
-*Documento generado: 2026-11-29. Revisar y actualizar en cada ciclo de release.*
+*Documento generado: 2026-11-29. Actualizado M3+M4: 2026-11-30. Revisar y actualizar en cada ciclo de release.*

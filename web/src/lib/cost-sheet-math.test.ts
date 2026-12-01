@@ -27,8 +27,8 @@ import {
 const s = (unit_price: number, currency: "USD" | "DOP" = "USD"): SaleLine =>
   ({ qty: 1, unit_price, currency });
 
-const e = (unit_cost: number, currency: "USD" | "DOP" = "USD"): ExpenseLine =>
-  ({ qty: 1, unit_cost, currency });
+const e = (unit_cost: number, currency: "USD" | "DOP" = "USD", rule_ref?: string): ExpenseLine =>
+  ({ qty: 1, unit_cost, currency, ...(rule_ref ? { rule_ref } : {}) });
 
 const lc = (unit_cost: number, currency: "USD" | "DOP" = "USD"): LegacyCostLine =>
   ({ qty: 1, unit_cost, currency });
@@ -402,13 +402,19 @@ describe("calcVendorCommission", () => {
 
   // Profit del caso 1 ya redondeado por el sistema
   const profit1 = {
-    sale_usd:   6900,
-    sale_dop:   0,
-    cost_usd:   5599.83,
-    cost_dop:   0,
-    profit_usd: 1300.17,
-    profit_dop: 0,
-    margin_pct: round2(1300.17 / 6900 * 100),
+    sale_usd:                  6900,
+    sale_dop:                  0,
+    cost_usd:                  5599.83,
+    cost_dop:                  0,
+    admin_charge_usd:          0,
+    admin_charge_dop:          0,
+    profit_for_commission_usd: 1300.17,
+    profit_for_commission_dop: 0,
+    profit_company_usd:        1300.17,
+    profit_company_dop:        0,
+    profit_usd:                1300.17,
+    profit_dop:                0,
+    margin_pct:                round2(1300.17 / 6900 * 100),
   };
 
   it("pct_profit 40% — validado desde R47 del Excel (caso 1)", () => {
@@ -447,5 +453,204 @@ describe("calcVendorCommission", () => {
     const breakEven = { ...profit1, profit_usd: 0 };
     const result = calcVendorCommission(breakEven, { commission_type: "pct_profit", rate: 40 });
     expect(result.amount_usd).toBe(0);
+  });
+});
+
+// ── N1: calcProfit con dos figuras de ganancia ────────────────────────────────
+
+describe("calcProfit — N1 profit_for_commission vs profit_company", () => {
+
+  it("T18: sin cargo admin — profit_for_commission = profit_company", () => {
+    const result = calcProfit(
+      [s(6900)],
+      [],
+      [e(5392.83)],
+    );
+    expect(result.admin_charge_usd).toBe(0);
+    expect(result.profit_for_commission_usd).toBe(round2(6900 - 5392.83));
+    expect(result.profit_company_usd).toBe(result.profit_for_commission_usd);
+    // alias backward compat
+    expect(result.profit_usd).toBe(result.profit_for_commission_usd);
+  });
+
+  it("T19: con cargo admin 3% — ejemplo del prompt del plan N1", () => {
+    // venta=6900, costos directos=5392.83, cargo_admin=207 (3% de 6900)
+    const result = calcProfit(
+      [s(6900)],
+      [],
+      [
+        e(5392.83),
+        e(207, "USD", "pct_facturacion"),
+      ],
+    );
+    expect(result.sale_usd).toBe(6900);
+    expect(result.cost_usd).toBe(round2(5392.83 + 207));
+    expect(result.admin_charge_usd).toBe(207);
+    expect(result.profit_for_commission_usd).toBe(round2(6900 - 5392.83 - 207)); // 1300.17
+    expect(result.profit_company_usd).toBe(round2(result.profit_for_commission_usd + 207)); // 1507.17
+    // Verifica los valores exactos del ejemplo
+    expect(result.profit_for_commission_usd).toBe(1300.17);
+    expect(result.profit_company_usd).toBe(1507.17);
+  });
+
+  it("T20: calcVendorCommission usa profit_for_commission (no profit_company)", () => {
+    const result = calcProfit(
+      [s(6900)],
+      [],
+      [
+        e(5392.83),
+        e(207, "USD", "pct_facturacion"),
+      ],
+    );
+    // comisión 40% sobre profit_for_commission = 1300.17 × 0.40 = 520.07
+    const comm = calcVendorCommission(
+      result,
+      { commission_type: "pct_profit", rate: 40 }
+    );
+    expect(comm.amount_usd).toBe(round2(1300.17 * 0.40)); // 520.07
+    expect(comm.amount_usd).toBe(520.07);
+  });
+
+  it("T21: cargo admin en DOP se convierte correctamente", () => {
+    const rate = 60; // 60 DOP por USD
+    const result = calcProfit(
+      [s(6900)],
+      [],
+      [
+        e(5392.83),
+        e(12420, "DOP", "pct_facturacion"), // 207 USD en DOP @ 60
+      ],
+      rate,
+    );
+    expect(result.admin_charge_usd).toBe(207);
+    expect(result.profit_for_commission_usd).toBe(round2(6900 - 5392.83 - 207));
+    expect(result.profit_company_usd).toBe(round2(result.profit_for_commission_usd + 207));
+  });
+
+  it("T22: sin cargo admin en expense lines (rule_ref diferente)", () => {
+    const result = calcProfit(
+      [s(6900)],
+      [],
+      [
+        e(5392.83),
+        e(207, "USD", "impuesto_bancario"), // no es pct_facturacion
+      ],
+    );
+    expect(result.admin_charge_usd).toBe(0);
+    expect(result.profit_for_commission_usd).toBe(round2(6900 - 5392.83 - 207));
+    expect(result.profit_company_usd).toBe(result.profit_for_commission_usd); // sin admin charge
+  });
+
+  it("T23: backward compat — profit_usd = profit_for_commission_usd", () => {
+    const result = calcProfit(
+      [s(6900)],
+      [],
+      [
+        e(5392.83),
+        e(207, "USD", "pct_facturacion"),
+      ],
+    );
+    expect(result.profit_usd).toBe(result.profit_for_commission_usd);
+    expect(result.profit_dop).toBe(result.profit_for_commission_dop);
+  });
+
+  it("T24: margin_pct basado en profit_company (rentabilidad real)", () => {
+    const result = calcProfit(
+      [s(6900)],
+      [],
+      [
+        e(5392.83),
+        e(207, "USD", "pct_facturacion"),
+      ],
+    );
+    // margin = profit_company / sale = 1507.17 / 6900
+    expect(result.margin_pct).toBe(round2(1507.17 / 6900 * 100));
+  });
+
+  it("T25: venta = 0 → margin_pct = null independiente del cargo admin", () => {
+    const result = calcProfit([], [], [e(100, "USD", "pct_facturacion")]);
+    expect(result.margin_pct).toBeNull();
+    expect(result.admin_charge_usd).toBe(100);
+  });
+});
+
+// ── N4 — Box To Go casos 01, 02, 03, 14, 17: dos figuras de ganancia ─────────
+// Verifica que los casos reales de BTO separan correctamente profit_for_commission
+// (base de comisión) y profit_company (rentabilidad de la empresa).
+// Sin cargo administrativo → profit_for_commission == profit_company.
+
+describe("N4 — Box To Go casos reales: profit_for_commission vs profit_company", () => {
+
+  it("BTO-01 (caso 1): sin cargo admin → ambas figuras iguales", () => {
+    const result = calcProfit([s(6900)], [], [e(5599.8344)]);
+    expect(result.admin_charge_usd).toBe(0);
+    expect(result.profit_for_commission_usd).toBe(result.profit_company_usd);
+    expect(result.profit_for_commission_usd).toBe(result.profit_usd); // backward compat
+    // Verificación del valor concreto (alineado con caso 1)
+    expect(result.profit_company_usd).toBe(1300.17);
+  });
+
+  it("BTO-02 (caso 2): margen estrecho — las dos figuras son iguales", () => {
+    const result = calcProfit([s(3600)], [], [e(3536.972)]);
+    expect(result.admin_charge_usd).toBe(0);
+    expect(result.profit_for_commission_usd).toBe(result.profit_company_usd);
+    expect(result.profit_company_usd).toBe(63.03);
+  });
+
+  it("BTO-03 (caso 3): Puerto Rico — las dos figuras son iguales", () => {
+    const result = calcProfit([s(2487)], [], [e(2229.368892)]);
+    expect(result.admin_charge_usd).toBe(0);
+    expect(result.profit_for_commission_usd).toBe(result.profit_company_usd);
+    expect(result.profit_company_usd).toBe(257.63);
+  });
+
+  it("BTO-14 (caso 14): Venezuela 3×2500 — las dos figuras son iguales", () => {
+    const result = calcProfit(
+      [s(2500), s(2500), s(2500)],
+      [],
+      [e(4759.3315)],
+    );
+    expect(result.admin_charge_usd).toBe(0);
+    expect(result.profit_for_commission_usd).toBe(result.profit_company_usd);
+    expect(result.profit_company_usd).toBe(2740.67);
+  });
+
+  it("BTO-17 (caso 17): Nicaragua 2×3450 — las dos figuras son iguales", () => {
+    const result = calcProfit(
+      [s(3450), s(3450)],
+      [],
+      [e(4786.069)],
+    );
+    expect(result.admin_charge_usd).toBe(0);
+    expect(result.profit_for_commission_usd).toBe(result.profit_company_usd);
+    expect(result.profit_company_usd).toBe(2113.93);
+  });
+
+  it("BTO-EXT: vendedor externo 3% cargo → profit_company > profit_for_commission", () => {
+    // Mismo caso 1 pero con cargo admin 3% para vendedor externo
+    const adminCharge = round2(6900 * 0.03); // 207
+    const result = calcProfit(
+      [s(6900)],
+      [],
+      [
+        e(5392.83),
+        e(adminCharge, "USD", "pct_facturacion"),
+      ],
+    );
+    expect(result.admin_charge_usd).toBe(207);
+    expect(result.profit_for_commission_usd).toBe(1300.17); // base de comisión
+    expect(result.profit_company_usd).toBe(1507.17);        // rentabilidad real
+    expect(result.profit_company_usd).toBeGreaterThan(result.profit_for_commission_usd);
+    // comisión 40% sobre profit_for_commission (no sobre profit_company)
+    const comm = calcVendorCommission(result, { commission_type: "pct_profit", rate: 40 });
+    expect(comm.amount_usd).toBe(520.07); // 40% × 1300.17, no 40% × 1507.17
+  });
+
+  it("BTO-INT: vendedor interno → sin cargo admin, profit_company = profit_for_commission", () => {
+    // Mismo caso 1 sin cargo administrativo (vendedor interno)
+    const result = calcProfit([s(6900)], [], [e(5392.83)]);
+    expect(result.admin_charge_usd).toBe(0);
+    expect(result.profit_for_commission_usd).toBe(result.profit_company_usd);
+    expect(result.profit_company_usd).toBe(round2(6900 - 5392.83));
   });
 });

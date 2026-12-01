@@ -15,6 +15,10 @@ import {
   DeleteReimbursableSchema,
   TenantFinancialConfigSchema,
   VendorCommissionConfigSchema,
+  SubmitForApprovalSchema,
+  ApproveCostSheetSchema,
+  ReturnCostSheetSchema,
+  RemoveAdminChargeSchema,
 } from "@/lib/schemas/cost-sheet.schema";
 import { calcFinancialCosts } from "@/lib/cost-sheet-math";
 
@@ -212,6 +216,23 @@ export async function applyFinancialCosts(formData: FormData) {
   if (!m) redirect(errUrl(back, "sin_permiso_ver_costos"));
   if (!["owner","admin","manager","finance"].includes(m.role)) redirect(errUrl(back, "sin_permiso_hoja"));
 
+  // Verificar tipo de vendedor del embarque (pct_facturacion solo para externos)
+  const { data: shipmentData } = await supabase
+    .from("shipments")
+    .select("vendor_id")
+    .eq("id", shipmentId)
+    .maybeSingle();
+
+  let isExternalVendor = false;
+  if (shipmentData?.vendor_id) {
+    const { data: vendorData } = await supabase
+      .from("vendors")
+      .select("vendor_type")
+      .eq("id", shipmentData.vendor_id)
+      .maybeSingle();
+    isExternalVendor = vendorData?.vendor_type === "external";
+  }
+
   // Cargar reglas financieras del tenant
   const { data: rules } = await supabase
     .from("tenant_financial_config")
@@ -223,7 +244,12 @@ export async function applyFinancialCosts(formData: FormData) {
     redirect(errUrl(back, "config_financiera_guardada"));
   }
 
-  const autoLines = calcFinancialCosts(saleTotalUsd, mainVendorPaymentUsd, rules);
+  // Excluir pct_facturacion si el vendedor no es externo
+  const applicableRules = rules.filter(
+    r => r.rule_key !== "pct_facturacion" || isExternalVendor
+  );
+
+  const autoLines = calcFinancialCosts(saleTotalUsd, mainVendorPaymentUsd, applicableRules);
 
   if (autoLines.length === 0) {
     redirect(errUrl(back, "config_financiera_guardada"));
@@ -511,4 +537,211 @@ export async function saveVendorCommissionConfig(formData: FormData) {
   if (error) redirect(errUrl(back, "error_generico"));
   revalidatePath(back);
   redirect(okUrl(back, "comision_guardada"));
+}
+
+// ── Enviar hoja a aprobación (draft → pending_approval) ─────────────────────
+
+export async function submitForApproval(formData: FormData) {
+  const base = await tenantBase();
+  const result = SubmitForApprovalSchema.safeParse({
+    id:          str(formData, "id"),
+    shipment_id: str(formData, "shipment_id"),
+  });
+  if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+
+  const { id, shipment_id } = result.data;
+  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+
+  const tenant  = await tenantFromHost();
+  if (!tenant) redirect("/");
+  const supabase = await createClient();
+
+  const m = await requireCostAccess(supabase, tenant.id);
+  if (!m) redirect(errUrl(back, "sin_permiso_ver_costos"));
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(errUrl(back, "error_generico"));
+
+  const { error } = await supabase
+    .from("cost_sheets")
+    .update({
+      status:       "pending_approval",
+      submitted_by: user.id,
+      submitted_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("tenant_id", tenant.id)
+    .eq("status", "draft"); // solo desde draft
+
+  if (error) redirect(errUrl(back, "error_generico"));
+
+  // Registrar en el log de aprobaciones
+  await supabase.from("cost_sheet_approvals").insert({
+    tenant_id:     tenant.id,
+    cost_sheet_id: id,
+    action:        "submitted",
+    by_user_id:    user.id,
+  });
+
+  revalidatePath(back);
+  redirect(okUrl(back, "hoja_enviada_aprobacion"));
+}
+
+// ── Aprobar hoja (pending_approval → closed) ─────────────────────────────────
+
+export async function approveCostSheet(formData: FormData) {
+  const base = await tenantBase();
+  const result = ApproveCostSheetSchema.safeParse({
+    id:          str(formData, "id"),
+    shipment_id: str(formData, "shipment_id"),
+    comment:     str(formData, "comment") || null,
+  });
+  if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+
+  const { id, shipment_id, comment } = result.data;
+  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+
+  const tenant  = await tenantFromHost();
+  if (!tenant) redirect("/");
+  const supabase = await createClient();
+
+  const m = await requireCostAccess(supabase, tenant.id);
+  if (!m) redirect(errUrl(back, "sin_permiso_ver_costos"));
+
+  // Verificar can_approve_cost_sheets
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(errUrl(back, "error_generico"));
+
+  const { data: mem } = await supabase
+    .from("memberships").select("can_approve_cost_sheets")
+    .eq("tenant_id", tenant.id).eq("user_id", user.id).maybeSingle();
+  if (!mem?.can_approve_cost_sheets) redirect(errUrl(back, "sin_permiso_aprobar"));
+
+  // Cargar hoja para verificar allow_self_approval
+  const { data: sheet } = await supabase
+    .from("cost_sheets").select("submitted_by, status")
+    .eq("id", id).eq("tenant_id", tenant.id).maybeSingle();
+
+  if (!sheet || sheet.status !== "pending_approval")
+    redirect(errUrl(back, "hoja_no_aprobable"));
+
+  // Verificar auto-aprobación
+  const { data: cfg } = await supabase
+    .from("tenant_commercial_config").select("allow_self_approval")
+    .eq("tenant_id", tenant.id).maybeSingle();
+
+  const allowSelf = cfg?.allow_self_approval ?? false;
+  if (!allowSelf && sheet.submitted_by === user.id)
+    redirect(errUrl(back, "hoja_autoaprobacion_bloqueada"));
+
+  const { error } = await supabase
+    .from("cost_sheets")
+    .update({
+      status:    "closed",
+      closed_by: user.id,
+      closed_at: new Date().toISOString(),
+      close_notes: comment ?? null,
+    })
+    .eq("id", id)
+    .eq("tenant_id", tenant.id);
+
+  if (error) redirect(errUrl(back, "error_generico"));
+
+  await supabase.from("cost_sheet_approvals").insert({
+    tenant_id:     tenant.id,
+    cost_sheet_id: id,
+    action:        "approved",
+    by_user_id:    user.id,
+    comment:       comment ?? null,
+  });
+
+  revalidatePath(back);
+  redirect(okUrl(back, "hoja_aprobada"));
+}
+
+// ── Devolver hoja (pending_approval → returned) ──────────────────────────────
+
+export async function returnCostSheet(formData: FormData) {
+  const base = await tenantBase();
+  const result = ReturnCostSheetSchema.safeParse({
+    id:          str(formData, "id"),
+    shipment_id: str(formData, "shipment_id"),
+    comment:     str(formData, "comment"),
+  });
+  if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+
+  const { id, shipment_id, comment } = result.data;
+  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+
+  const tenant  = await tenantFromHost();
+  if (!tenant) redirect("/");
+  const supabase = await createClient();
+
+  const m = await requireCostAccess(supabase, tenant.id);
+  if (!m) redirect(errUrl(back, "sin_permiso_ver_costos"));
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(errUrl(back, "error_generico"));
+
+  const { data: mem } = await supabase
+    .from("memberships").select("can_approve_cost_sheets")
+    .eq("tenant_id", tenant.id).eq("user_id", user.id).maybeSingle();
+  if (!mem?.can_approve_cost_sheets) redirect(errUrl(back, "sin_permiso_aprobar"));
+
+  const { error } = await supabase
+    .from("cost_sheets")
+    .update({
+      status:           "returned",
+      returned_comment: comment,
+    })
+    .eq("id", id)
+    .eq("tenant_id", tenant.id)
+    .eq("status", "pending_approval");
+
+  if (error) redirect(errUrl(back, "error_generico"));
+
+  await supabase.from("cost_sheet_approvals").insert({
+    tenant_id:     tenant.id,
+    cost_sheet_id: id,
+    action:        "returned",
+    by_user_id:    user.id,
+    comment,
+  });
+
+  revalidatePath(back);
+  redirect(okUrl(back, "hoja_devuelta"));
+}
+
+// ── Eliminar cargo administrativo (pct_facturacion) con motivo ───────────────
+
+export async function removeCostSheetAdminCharge(formData: FormData) {
+  const base = await tenantBase();
+  const result = RemoveAdminChargeSchema.safeParse({
+    id:          str(formData, "id"),
+    shipment_id: str(formData, "shipment_id"),
+    reason:      str(formData, "reason"),
+  });
+  if (!result.success) redirect(errUrl(`${base}/embarques`, "id_invalido"));
+
+  const { id, shipment_id } = result.data;
+  const back = `${base}/embarques/${shipment_id}?tab=costos`;
+
+  const tenant  = await tenantFromHost();
+  if (!tenant) redirect("/");
+  const supabase = await createClient();
+
+  const m = await requireCostAccess(supabase, tenant.id);
+  if (!m) redirect(errUrl(back, "sin_permiso_ver_costos"));
+  if (!["owner","admin"].includes(m.role)) redirect(errUrl(back, "sin_permiso_hoja"));
+
+  const { error } = await supabase
+    .from("cost_sheet_lines")
+    .delete()
+    .eq("id", id)
+    .eq("tenant_id", tenant.id)
+    .like("rule_ref", "pct_facturacion%");
+
+  if (error) redirect(errUrl(back, "error_generico"));
+  revalidatePath(back);
+  redirect(okUrl(back, "hoja_cargo_admin_eliminado"));
 }

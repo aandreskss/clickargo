@@ -133,14 +133,16 @@ export async function updateShipmentStep2(formData: FormData) {
 
   const result = UpdateShipmentStep2Schema.safeParse({
     id,
-    origin_port_id:      str(formData, "origin_port_id")      || undefined,
-    destination_port_id: str(formData, "destination_port_id") || undefined,
-    incoterm:            str(formData, "incoterm")             || undefined,
-    carrier_account_id:  str(formData, "carrier_account_id")  || undefined,
-    cargo_description:   str(formData, "cargo_description")   || undefined,
-    packages:            str(formData, "packages")            || undefined,
-    weight_kg:           str(formData, "weight_kg")           || undefined,
-    volume_cbm:          str(formData, "volume_cbm")          || undefined,
+    origin_port_id:             str(formData, "origin_port_id")              || undefined,
+    origin_port_id_tce_id:      str(formData, "origin_port_id_tce_id")       || undefined,
+    destination_port_id:        str(formData, "destination_port_id")         || undefined,
+    destination_port_id_tce_id: str(formData, "destination_port_id_tce_id")  || undefined,
+    incoterm:                   str(formData, "incoterm")                    || undefined,
+    carrier_account_id:         str(formData, "carrier_account_id")          || undefined,
+    cargo_description:          str(formData, "cargo_description")           || undefined,
+    packages:                   str(formData, "packages")                    || undefined,
+    weight_kg:                  str(formData, "weight_kg")                   || undefined,
+    volume_cbm:                 str(formData, "volume_cbm")                  || undefined,
   });
 
   if (!result.success) redirect(errUrl(back, "error_generico"));
@@ -163,8 +165,10 @@ export async function updateShipmentStep2(formData: FormData) {
   }
 
   const { error: upErr } = await supabase.from("shipments").update({
-    origin_port_id:      (fields.origin_port_id      as string | undefined) || null,
-    destination_port_id: (fields.destination_port_id as string | undefined) || null,
+    origin_port_id:           (fields.origin_port_id      as string | undefined) || null,
+    origin_port_tce_id:       (fields.origin_port_id_tce_id  as string | undefined) || null,
+    destination_port_id:      (fields.destination_port_id as string | undefined) || null,
+    destination_port_tce_id:  (fields.destination_port_id_tce_id as string | undefined) || null,
     incoterm:            (fields.incoterm             as string | undefined) || null,
     carrier_account_id:  (fields.carrier_account_id  as string | undefined) || null,
     cargo_description:   (fields.cargo_description   as string | undefined) || null,
@@ -428,8 +432,10 @@ export async function updateShipment(formData: FormData) {
 
   const r2 = UpdateShipmentStep2Schema.safeParse({
     id,
-    origin_port_id:      str(formData, "origin_port_id")      || undefined,
-    destination_port_id: str(formData, "destination_port_id") || undefined,
+    origin_port_id:             str(formData, "origin_port_id")             || undefined,
+    origin_port_id_tce_id:      str(formData, "origin_port_id_tce_id")      || undefined,
+    destination_port_id:        str(formData, "destination_port_id")        || undefined,
+    destination_port_id_tce_id: str(formData, "destination_port_id_tce_id") || undefined,
     incoterm:            str(formData, "incoterm")             || undefined,
     carrier_account_id:  str(formData, "carrier_account_id")  || undefined,
     cargo_description:   str(formData, "cargo_description")   || undefined,
@@ -460,8 +466,10 @@ export async function updateShipment(formData: FormData) {
   const f3 = r3.data;
 
   const { error: upErr } = await supabase.from("shipments").update({
-    origin_port_id:      (f2.origin_port_id      as string | undefined) || null,
-    destination_port_id: (f2.destination_port_id as string | undefined) || null,
+    origin_port_id:          (f2.origin_port_id             as string | undefined) || null,
+    origin_port_tce_id:      (f2.origin_port_id_tce_id      as string | undefined) || null,
+    destination_port_id:     (f2.destination_port_id        as string | undefined) || null,
+    destination_port_tce_id: (f2.destination_port_id_tce_id as string | undefined) || null,
     incoterm:            (f2.incoterm             as string | undefined) || null,
     carrier_account_id:  (f2.carrier_account_id  as string | undefined) || null,
     cargo_description:   (f2.cargo_description   as string | undefined) || null,

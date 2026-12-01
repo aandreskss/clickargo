@@ -9,6 +9,8 @@ import {
   InviteMemberSchema,
   ChangeRoleSchema,
   ToggleCanSeeCostsSchema,
+  ToggleCanSeeReferralsSchema,
+  ToggleCanApproveCostSheetsSchema,
   DeactivateMemberSchema,
 } from "@/lib/schemas/team.schema";
 import { errUrl, okUrl } from "@/lib/messages";
@@ -138,6 +140,56 @@ export async function toggleCanSeeCosts(formData: FormData) {
 
   revalidatePath(back);
   redirect(okUrl(back, "costos_actualizados"));
+}
+
+// ── Cambiar acceso a referidos ────────────────────────────────────────────────
+export async function toggleCanSeeReferrals(formData: FormData) {
+  const base = await tenantBase();
+  const back = `${base}/ajustes/equipo`;
+  const parsed = ToggleCanSeeReferralsSchema.safeParse({
+    membership_id:     str(formData, "membership_id"),
+    can_see_referrals: formData.get("can_see_referrals") === "true",
+  });
+  if (!parsed.success) redirect(errUrl(back, "error_generico"));
+  const { membership_id, can_see_referrals } = parsed.data;
+
+  const supabase = await createClient();
+  const tenant   = await tenantFromHost();
+
+  const { error } = await supabase
+    .from("memberships")
+    .update({ can_see_referrals })
+    .eq("id", membership_id)
+    .eq("tenant_id", tenant.id);
+
+  if (error) redirect(errUrl(back, "error_generico"));
+  revalidatePath(back);
+  redirect(okUrl(back, "referidos_actualizados"));
+}
+
+// ── Cambiar permiso de aprobación de hojas ────────────────────────────────────
+export async function toggleCanApproveCostSheets(formData: FormData) {
+  const base = await tenantBase();
+  const back = `${base}/ajustes/equipo`;
+  const parsed = ToggleCanApproveCostSheetsSchema.safeParse({
+    membership_id:           str(formData, "membership_id"),
+    can_approve_cost_sheets: formData.get("can_approve_cost_sheets") === "true",
+  });
+  if (!parsed.success) redirect(errUrl(back, "error_generico"));
+  const { membership_id, can_approve_cost_sheets } = parsed.data;
+
+  const supabase = await createClient();
+  const tenant   = await tenantFromHost();
+
+  const { error } = await supabase
+    .from("memberships")
+    .update({ can_approve_cost_sheets })
+    .eq("id", membership_id)
+    .eq("tenant_id", tenant.id);
+
+  if (error) redirect(errUrl(back, "error_generico"));
+  revalidatePath(back);
+  redirect(okUrl(back, "aprobador_actualizado"));
 }
 
 // ── Desactivar miembro ────────────────────────────────────────────────────────

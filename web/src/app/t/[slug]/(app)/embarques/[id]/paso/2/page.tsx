@@ -32,8 +32,9 @@ export default async function PasoRuta({
   const { data: ship } = await supabase
     .from("shipments")
     .select(`id, number, mode, direction, stage_key,
-             origin_port_id, destination_port_id, incoterm,
-             carrier_account_id, cargo_description,
+             origin_port_id, origin_port_tce_id,
+             destination_port_id, destination_port_tce_id,
+             incoterm, carrier_account_id, cargo_description,
              packages, weight_kg, volume_cbm`)
     .eq("id", id)
     .maybeSingle();
@@ -42,7 +43,7 @@ export default async function PasoRuta({
 
   const portType = ship.mode === "ocean" ? ["sea", "both"] : ["air", "both"];
 
-  const [{ data: ports }, { data: carriers }, { data: incoterms }, { data: containers }, { data: containerTypes }] =
+  const [{ data: ports }, { data: carriers }, { data: incoterms }, { data: containers }, { data: containerTypes }, { data: tenantPorts }] =
     await Promise.all([
       supabase.from("ports").select("code, name, country_code, type, is_featured")
         .in("type", portType),
@@ -53,6 +54,10 @@ export default async function PasoRuta({
       supabase.from("incoterms").select("code, name").order("code"),
       supabase.from("shipment_containers").select("*").eq("shipment_id", id),
       supabase.from("container_types").select("code, name"),
+      supabase.from("tenant_catalog_entries")
+        .select("id, code, name, metadata")
+        .eq("entry_type", "port")
+        .eq("active", true),
     ]);
 
   const carrierOptions = [
@@ -85,14 +90,20 @@ export default async function PasoRuta({
               name="origin_port_id"
               label="Puerto de origen"
               initialPorts={ports ?? []}
+              tenantPorts={tenantPorts ?? []}
               defaultValue={ship.origin_port_id ?? ""}
+              defaultTceId={ship.origin_port_tce_id ?? ""}
+              addEntryPath={`${base}/ajustes/catalogo?tab=propios&entry_type=port`}
               required={false}
             />
             <PortSelect
               name="destination_port_id"
               label="Puerto de destino"
               initialPorts={ports ?? []}
+              tenantPorts={tenantPorts ?? []}
               defaultValue={ship.destination_port_id ?? ""}
+              defaultTceId={ship.destination_port_tce_id ?? ""}
+              addEntryPath={`${base}/ajustes/catalogo?tab=propios&entry_type=port`}
               required={false}
             />
             <Select

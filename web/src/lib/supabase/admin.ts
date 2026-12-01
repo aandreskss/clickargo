@@ -13,6 +13,11 @@ import { env } from "@/lib/env";
  *   2. Webhook de tracking (/api/tracking/[provider]): insertar tracking_events y
  *      llamar refresh_master_suggestion sin sesión de usuario autenticado.
  *   3. Cron de tracking (/api/cron/tracking): poll a proveedores y upsert de eventos.
+ *   4. Superadmin CRUD del catálogo global (airlines, airports, airline_airports) desde
+ *      /admin/catalogo/ — necesario porque REVOKE DML bloquea al rol authenticated.
+ *      Ver actions/admin-catalog.ts. Siempre requiere verificación is_superadmin previa.
+ *   5. Subida de plantillas .docx al bucket "document-templates" desde actions/document-templates.ts.
+ *      El bucket es privado; solo se usa service_role para escritura desde el servidor.
  *
  * Próximos casos de uso previstos:
  *   - Webhooks de pago (Stripe) que necesiten escribir sin sesión de usuario.

@@ -36,6 +36,86 @@ const NAV_ICONS: Record<string, string> = {
   ajustes:      "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1-.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
 };
 
+type NavLink = { key: string; href: string; label: string; exact?: boolean };
+
+function SidebarLinks({
+  links,
+  isActive,
+  onNavigate,
+}: {
+  links: NavLink[];
+  isActive: (href: string, exact?: boolean) => boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <nav className="flex flex-col gap-0.5" aria-label="Navegación principal">
+      {links.map((l) => {
+        const active = isActive(l.href, l.exact);
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            onClick={onNavigate}
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium min-h-[44px] transition-colors"
+            style={{
+              color: active ? "#ffffff" : "#C7CDE4",
+              background: active ? "#283F88" : "transparent",
+              boxShadow: active ? "inset 3px 0 0 #C8F850" : "none",
+            }}
+          >
+            <Icon d={NAV_ICONS[l.key]} />
+            <span className="flex-1">{l.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function UserFooter({
+  initials,
+  roleLabel,
+  userEmail,
+  base,
+  signOutAction,
+}: {
+  initials: string;
+  roleLabel: string;
+  userEmail: string;
+  base: string;
+  signOutAction: (fd: FormData) => Promise<void>;
+}) {
+  return (
+    <div className="mt-auto flex flex-col gap-3">
+      <div className="flex items-center gap-2.5 px-2">
+        <div
+          className="flex shrink-0 items-center justify-center rounded-full text-[13px] font-bold"
+          style={{ width: 34, height: 34, background: "#97BF27", color: "#121C44" }}
+        >
+          {initials}
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-sm font-semibold text-white">{userEmail}</span>
+          <span className="text-xs" style={{ color: "#A9B2D3" }}>{roleLabel}</span>
+        </div>
+      </div>
+      <form action={signOutAction}>
+        <input type="hidden" name="base" value={base} />
+        <button
+          type="submit"
+          className="px-2 text-[11px] hover:underline"
+          style={{ color: "#7E88AE", background: "none", border: "none", cursor: "pointer" }}
+        >
+          Cerrar sesión
+        </button>
+      </form>
+      <span className="px-2 text-[11px]" style={{ color: "#7E88AE" }}>
+        Con tecnología ClicKargo
+      </span>
+    </div>
+  );
+}
+
 export function NavMenu({
   slug,
   tenantName,
@@ -54,7 +134,7 @@ export function NavMenu({
   const base = `/t/${slug}`;
   const isAdmin = role === "owner" || role === "admin";
 
-  const links = [
+  const links: NavLink[] = [
     { key: "inicio",       href: base,                         label: "Inicio",        exact: true },
     { key: "clientes",     href: `${base}/clientes`,           label: "Clientes" },
     { key: "cotizaciones", href: `${base}/cotizaciones`,       label: "Cotizaciones" },
@@ -71,64 +151,6 @@ export function NavMenu({
 
   const initials = (userEmail[0] ?? "?").toUpperCase();
   const roleLabel = ROLE_LABELS[role] ?? role;
-
-  function SidebarLinks({ onNavigate }: { onNavigate?: () => void }) {
-    return (
-      <nav className="flex flex-col gap-0.5" aria-label="Navegación principal">
-        {links.map((l) => {
-          const active = isActive(l.href, l.exact);
-          return (
-            <Link
-              key={l.href}
-              href={l.href}
-              onClick={onNavigate}
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium min-h-[44px] transition-colors"
-              style={{
-                color: active ? "#ffffff" : "#C7CDE4",
-                background: active ? "#283F88" : "transparent",
-                boxShadow: active ? "inset 3px 0 0 #C8F850" : "none",
-              }}
-            >
-              <Icon d={NAV_ICONS[l.key]} />
-              <span className="flex-1">{l.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-    );
-  }
-
-  function UserFooter() {
-    return (
-      <div className="mt-auto flex flex-col gap-3">
-        <div className="flex items-center gap-2.5 px-2">
-          <div
-            className="flex shrink-0 items-center justify-center rounded-full text-[13px] font-bold"
-            style={{ width: 34, height: 34, background: "#97BF27", color: "#121C44" }}
-          >
-            {initials}
-          </div>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-sm font-semibold text-white">{userEmail}</span>
-            <span className="text-xs" style={{ color: "#A9B2D3" }}>{roleLabel}</span>
-          </div>
-        </div>
-        <form action={signOutAction}>
-          <input type="hidden" name="base" value={base} />
-          <button
-            type="submit"
-            className="px-2 text-[11px] hover:underline"
-            style={{ color: "#7E88AE", background: "none", border: "none", cursor: "pointer" }}
-          >
-            Cerrar sesión
-          </button>
-        </form>
-        <span className="px-2 text-[11px]" style={{ color: "#7E88AE" }}>
-          Con tecnología ClicKargo
-        </span>
-      </div>
-    );
-  }
 
   return (
     <>
@@ -164,8 +186,8 @@ export function NavMenu({
           </div>
         </div>
 
-        <SidebarLinks />
-        <UserFooter />
+        <SidebarLinks links={links} isActive={isActive} />
+        <UserFooter initials={initials} roleLabel={roleLabel} userEmail={userEmail} base={base} signOutAction={signOutAction} />
       </aside>
 
       {/* ── Mobile: fixed top bar ── */}
@@ -228,8 +250,8 @@ export function NavMenu({
                 </span>
               </div>
             </div>
-            <SidebarLinks onNavigate={() => setOpen(false)} />
-            <UserFooter />
+            <SidebarLinks links={links} isActive={isActive} onNavigate={() => setOpen(false)} />
+            <UserFooter initials={initials} roleLabel={roleLabel} userEmail={userEmail} base={base} signOutAction={signOutAction} />
           </aside>
           <div className="flex-1 bg-black/40" />
         </div>

@@ -24,12 +24,13 @@ export default async function ReportesPage({
 
   const { data: m } = await supabase
     .from("memberships")
-    .select("can_see_costs")
+    .select("can_see_costs, can_see_referrals")
     .eq("tenant_id", tenant.id)
     .eq("user_id", user.id)
     .maybeSingle();
 
   const canSeeCosts = m?.can_see_costs === true;
+  const canSeeReferrals = m?.can_see_referrals === true;
 
   const allCards = [
     // ── Operativos (siempre visibles) ──────────────────────────────────
@@ -108,6 +109,12 @@ export default async function ReportesPage({
     },
   ];
 
+  const referidosCard = {
+    title: "Pagos a referidos",
+    description: "Registros de pagos a referidos por embarque. Pendientes y pagados.",
+    href: `/t/${slug}/reportes/referidos`,
+  };
+
   const visibleCards  = allCards.filter((c) => !c.restricted || canSeeCosts);
   const lockedCards   = allCards.filter((c) => c.restricted && !canSeeCosts);
 
@@ -133,6 +140,19 @@ export default async function ReportesPage({
             </Card>
           </Link>
         ))}
+
+        {canSeeReferrals && (
+          <Link href={referidosCard.href} className="group block">
+            <Card className="h-full transition-shadow hover:shadow-md">
+              <h2 className="mb-1 font-semibold text-[var(--color-text)] group-hover:text-[var(--color-primary)]">
+                {referidosCard.title}
+              </h2>
+              <p className="text-sm text-[var(--color-text-muted)]">
+                {referidosCard.description}
+              </p>
+            </Card>
+          </Link>
+        )}
 
         {lockedCards.map((c) => (
           <div key={c.href}>

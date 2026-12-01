@@ -193,6 +193,69 @@ export const MSG = {
   // genérico
   sin_permiso_ajustes:           "Solo dueño o administrador puede acceder a los ajustes.",
   error_generico:                "No se pudo completar la acción. Inténtalo de nuevo.",
+  // M3 — handlers de aerolínea
+  handler_guardado:              "Handler registrado.",
+  handler_actualizado:           "Handler actualizado.",
+  handler_eliminado:             "Handler eliminado.",
+  // M3 — plantillas de naviera
+  plantilla_naviera_guardada:    "Plantilla de naviera guardada.",
+  plantilla_naviera_eliminada:   "Plantilla de naviera eliminada.",
+  linea_plantilla_guardada:      "Línea de plantilla guardada.",
+  linea_plantilla_eliminada:     "Línea de plantilla eliminada.",
+  plantilla_aplicada:            "Líneas aplicadas a la hoja de costos.",
+  // M3 — almacenes V2
+  almacen_guardado:              "Almacén guardado.",
+  req_doc_guardado:              "Requisito documental registrado.",
+  req_doc_eliminado:             "Requisito documental eliminado.",
+  autorizacion_guardada:         "Autorización de cliente registrada.",
+  autorizacion_revocada:         "Autorización revocada.",
+  // M3 — plantillas de documento V2
+  version_creada:                "Nueva versión creada.",
+  version_activada:              "Versión activada como actual.",
+  docx_subido:                   "Plantilla .docx procesada y guardada.",
+  docx_muy_grande:               "El archivo .docx no puede superar 5 MB.",
+  docx_tipo_invalido:            "Solo se permiten archivos .docx (no .docm ni otros).",
+  docx_macros_detectadas:        "El archivo .docx contiene macros u objetos no permitidos.",
+  // M3 — catálogo propio y propuestas
+  entrada_catalogo_guardada:     "Entrada del catálogo guardada.",
+  entrada_catalogo_eliminada:    "Entrada del catálogo eliminada.",
+  propuesta_enviada:             "Propuesta enviada al catálogo global.",
+  propuesta_aprobada:            "Propuesta aprobada y agregada al catálogo.",
+  propuesta_rechazada:           "Propuesta rechazada.",
+  // N3 — catálogo propio (validación y propuesta desde entrada propia)
+  codigo_formato_invalido:       "Código con formato inválido para este tipo de entrada.",
+  entrada_guardada_aviso_global: "Entrada guardada. El código ya existe en el catálogo global; puedes usarlo directamente.",
+  propuesta_desde_entrada:       "Propuesta enviada al catálogo global desde tu entrada.",
+  propuesta_ya_existe:           "Ya hay una propuesta pendiente para esta entrada.",
+  propuesta_fusionada:           "Propuesta fusionada con otra existente.",
+  entrada_migrada:               "Entrada migrada al catálogo global correctamente.",
+  // M3 — superadmin catálogo global
+  aerolinea_guardada:            "Aerolínea guardada.",
+  aeropuerto_guardado:           "Aeropuerto guardado.",
+  ruta_guardada:                 "Ruta aerolínea-aeropuerto guardada.",
+  // N1 — vendedores
+  vendedor_guardado:             "Vendedor guardado.",
+  vendedor_desactivado:          "Vendedor desactivado.",
+  // N1 — referidos
+  referido_guardado:             "Referido guardado.",
+  referido_desactivado:          "Referido desactivado.",
+  referido_cliente_vinculado:    "Cliente vinculado al referido.",
+  referido_cliente_desvinculado: "Cliente desvinculado.",
+  pago_referido_guardado:        "Pago a referido registrado.",
+  pago_referido_pagado:          "Pago marcado como pagado.",
+  referido_tiene_pagos:          "No se puede desactivar un referido con pagos registrados.",
+  // N1 — config comercial
+  config_comercial_guardada:     "Configuración comercial guardada.",
+  // N1 — aprobación de hoja de costos
+  hoja_enviada_aprobacion:       "Hoja enviada a aprobación.",
+  hoja_aprobada:                 "Hoja de costos aprobada y cerrada.",
+  hoja_devuelta:                 "Hoja devuelta para corrección.",
+  hoja_cargo_admin_eliminado:    "Cargo administrativo eliminado.",
+  sin_permiso_aprobar:           "Tu rol no puede aprobar hojas de costos.",
+  hoja_no_aprobable:             "Esta hoja no está en estado de aprobación.",
+  hoja_autoaprobacion_bloqueada: "El preparador no puede aprobar su propia hoja.",
+  referidos_actualizados:        "Acceso a referidos actualizado.",
+  aprobador_actualizado:         "Permiso de aprobación actualizado.",
 } as const;
 
 export type MsgKey = keyof typeof MSG;

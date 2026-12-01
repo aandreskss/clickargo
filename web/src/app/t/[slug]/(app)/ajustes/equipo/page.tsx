@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { tenantFromHost } from "@/lib/tenant";
 import { decode } from "@/lib/messages";
 import {
-  inviteMember, changeRole, toggleCanSeeCosts,
+  inviteMember, changeRole, toggleCanSeeCosts, toggleCanSeeReferrals, toggleCanApproveCostSheets,
   deactivateMember, reactivateMember,
 } from "@/app/actions/team";
 import {
@@ -22,17 +22,24 @@ function ajustesTabs(slug: string) {
     { value: "plantillas",     label: "Plantillas",     href: `/t/${slug}/ajustes/plantillas`     },
     { value: "notificaciones", label: "Notificaciones", href: `/t/${slug}/ajustes/notificaciones` },
     { value: "importar",       label: "Importar",       href: `/t/${slug}/ajustes/importar`       },
+    { value: "almacenes",      label: "Almacenes",      href: `/t/${slug}/ajustes/almacenes`      },
+    { value: "navieras",       label: "Navieras",       href: `/t/${slug}/ajustes/navieras`       },
+    { value: "documentos",     label: "Documentos",     href: `/t/${slug}/ajustes/documentos`     },
+    { value: "catalogo",       label: "Catálogo",       href: `/t/${slug}/ajustes/catalogo`       },
+    { value: "comercial",      label: "Comercial",      href: `/t/${slug}/ajustes/comercial`      },
   ];
 }
 
 type Member = {
-  membership_id: string;
-  user_id:       string;
-  full_name:     string | null;
-  email:         string;
-  role:          string;
-  can_see_costs: boolean;
-  is_active:     boolean;
+  membership_id:            string;
+  user_id:                  string;
+  full_name:                string | null;
+  email:                    string;
+  role:                     string;
+  can_see_costs:            boolean;
+  can_see_referrals:        boolean;
+  can_approve_cost_sheets:  boolean;
+  is_active:                boolean;
 };
 
 export default async function AjustesEquipo({ searchParams, params }: {
@@ -74,7 +81,7 @@ export default async function AjustesEquipo({ searchParams, params }: {
       {/* ── Lista de miembros ── */}
       <Card className="p-0">
         {members?.length ? (
-          <Table cols={["Miembro", "Rol", "Ve costos", "Estado", "Acciones"]}>
+          <Table cols={["Miembro", "Rol", "Ve costos", "Ve referidos", "Aprueba hojas", "Estado", "Acciones"]}>
             {members.map((m) => {
               const isLastOwner = m.role === "owner" && activeOwners <= 1;
               const isSelf      = m.user_id === user?.id;
@@ -110,6 +117,26 @@ export default async function AjustesEquipo({ searchParams, params }: {
                       <button type="submit"
                         className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${m.can_see_costs ? "bg-[var(--color-primary)]" : "bg-[var(--color-border)]"}`}>
                         <span className={`inline-block h-4 w-4 rounded-full bg-[var(--color-surface)] shadow transition-transform ${m.can_see_costs ? "translate-x-4" : "translate-x-0.5"}`} />
+                      </button>
+                    </form>
+                  </Td>
+                  <Td>
+                    <form action={toggleCanSeeReferrals}>
+                      <input type="hidden" name="membership_id" value={m.membership_id} />
+                      <input type="hidden" name="can_see_referrals" value={String(!m.can_see_referrals)} />
+                      <button type="submit"
+                        className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${m.can_see_referrals ? "bg-[var(--color-primary)]" : "bg-[var(--color-border)]"}`}>
+                        <span className={`inline-block h-4 w-4 rounded-full bg-[var(--color-surface)] shadow transition-transform ${m.can_see_referrals ? "translate-x-4" : "translate-x-0.5"}`} />
+                      </button>
+                    </form>
+                  </Td>
+                  <Td>
+                    <form action={toggleCanApproveCostSheets}>
+                      <input type="hidden" name="membership_id" value={m.membership_id} />
+                      <input type="hidden" name="can_approve_cost_sheets" value={String(!m.can_approve_cost_sheets)} />
+                      <button type="submit"
+                        className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${m.can_approve_cost_sheets ? "bg-[var(--color-primary)]" : "bg-[var(--color-border)]"}`}>
+                        <span className={`inline-block h-4 w-4 rounded-full bg-[var(--color-surface)] shadow transition-transform ${m.can_approve_cost_sheets ? "translate-x-4" : "translate-x-0.5"}`} />
                       </button>
                     </form>
                   </Td>

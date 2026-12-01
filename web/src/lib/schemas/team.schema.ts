@@ -23,3 +23,13 @@ export const ToggleCanSeeCostsSchema = z.object({
 export const DeactivateMemberSchema = z.object({
   membership_id: z.string().uuid(),
 });
+
+export const ToggleCanSeeReferralsSchema = z.object({
+  membership_id:     z.string().uuid(),
+  can_see_referrals: z.coerce.boolean(),
+});
+
+export const ToggleCanApproveCostSheetsSchema = z.object({
+  membership_id:            z.string().uuid(),
+  can_approve_cost_sheets:  z.coerce.boolean(),
+});

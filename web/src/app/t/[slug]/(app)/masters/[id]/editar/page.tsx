@@ -32,17 +32,20 @@ export default async function EditarMasterPage({
   const { data: t } = await supabase.rpc("tenant_by_slug", { _slug: slug });
   const tenant = t![0];
 
-  const [{ data: master }, { data: accounts }, { data: ports }] = await Promise.all([
+  const [{ data: master }, { data: accounts }, { data: ports }, { data: tenantPorts }] = await Promise.all([
     supabase
       .from("masters")
       .select(`id, number, master_number, mode, carrier_account_id,
-               vessel_or_flight, voyage, origin_port_id, destination_port_id,
+               vessel_or_flight, voyage,
+               origin_port_id, origin_port_tce_id,
+               destination_port_id, destination_port_tce_id,
                etd, eta, atd, ata, notes, tracking_enabled,
                tracking_provider, tracking_ref, stage_key`)
       .eq("id", id)
       .maybeSingle(),
     supabase.from("accounts").select("id, name, kind").in("kind", ["carrier"]).order("name"),
     supabase.from("ports").select("code, name, country_code, type, is_featured").order("is_featured", { ascending: false }).order("name").limit(300),
+    supabase.from("tenant_catalog_entries").select("id, code, name, metadata").eq("entry_type", "port").eq("active", true),
   ]);
 
   if (!master) notFound();
@@ -134,14 +137,20 @@ export default async function EditarMasterPage({
               name="origin_port_id"
               label="Puerto / aeropuerto de origen"
               defaultValue={master.origin_port_id ?? ""}
+              defaultTceId={master.origin_port_tce_id ?? ""}
               initialPorts={(ports ?? []) as Port[]}
+              tenantPorts={tenantPorts ?? []}
+              addEntryPath={`${base}/ajustes/catalogo?tab=propios&entry_type=port`}
               required={false}
             />
             <PortSelect
               name="destination_port_id"
               label="Puerto / aeropuerto de destino"
               defaultValue={master.destination_port_id ?? ""}
+              defaultTceId={master.destination_port_tce_id ?? ""}
               initialPorts={(ports ?? []) as Port[]}
+              tenantPorts={tenantPorts ?? []}
+              addEntryPath={`${base}/ajustes/catalogo?tab=propios&entry_type=port`}
               required={false}
             />
           </div>

@@ -17,6 +17,7 @@ const MENU_ROUTES = [
   `/t/${SLUG}/almacenaje`,
   `/t/${SLUG}/prefacturas`,
   `/t/${SLUG}/reportes`,
+  // Ajustes — base
   `/t/${SLUG}/ajustes/empresa`,
   `/t/${SLUG}/ajustes/numeracion`,
   `/t/${SLUG}/ajustes/equipo`,
@@ -25,6 +26,15 @@ const MENU_ROUTES = [
   `/t/${SLUG}/ajustes/plantillas`,
   `/t/${SLUG}/ajustes/notificaciones`,
   `/t/${SLUG}/ajustes/importar`,
+  // Ajustes — M3 (almacenaje, navieras, documentos, catálogo)
+  `/t/${SLUG}/ajustes/almacenes`,
+  `/t/${SLUG}/ajustes/navieras`,
+  `/t/${SLUG}/ajustes/documentos`,
+  `/t/${SLUG}/ajustes/catalogo`,
+  // Ajustes — N1 (comercial: vendedores, referidos, aprobación)
+  `/t/${SLUG}/ajustes/comercial`,
+  // Reportes — N1 (referidos)
+  `/t/${SLUG}/reportes/referidos`,
 ];
 
 for (const route of MENU_ROUTES) {

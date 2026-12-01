@@ -74,6 +74,31 @@ export const VendorCommissionConfigSchema = z.object({
   trigger_event:   z.enum(["on_close", "on_invoice", "on_collect"]).default("on_close"),
 });
 
+// N1 — Flujo de aprobación de hojas de costos
+
+export const SubmitForApprovalSchema = z.object({
+  id:          z.string().uuid(),
+  shipment_id: z.string().uuid(),
+});
+
+export const ApproveCostSheetSchema = z.object({
+  id:          z.string().uuid(),
+  shipment_id: z.string().uuid(),
+  comment:     z.string().optional().nullable(),
+});
+
+export const ReturnCostSheetSchema = z.object({
+  id:          z.string().uuid(),
+  shipment_id: z.string().uuid(),
+  comment:     z.string().min(1, "El motivo de devolución es obligatorio."),
+});
+
+export const RemoveAdminChargeSchema = z.object({
+  id:          z.string().uuid(),  // cost_sheet_lines.id
+  shipment_id: z.string().uuid(),
+  reason:      z.string().min(1, "El motivo es obligatorio."),
+});
+
 export type CostSheetLineInput  = z.infer<typeof CostSheetLineSchema>;
 export type ReimbursableInput   = z.infer<typeof ReimbursableSchema>;
 export type TenantFinancialConfigInput  = z.infer<typeof TenantFinancialConfigSchema>;

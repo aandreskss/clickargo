@@ -108,6 +108,12 @@ jobs:
           E2E_COMPANY_B_EMAIL:        ${{ secrets.E2E_COMPANY_B_EMAIL }}
           E2E_COMPANY_B_PASSWORD:     ${{ secrets.E2E_COMPANY_B_PASSWORD }}
           E2E_PORTAL_B_TOKEN:         ${{ secrets.E2E_PORTAL_B_TOKEN }}
+          # M4 — Demo Cargo
+          E2E_DEMO_SLUG:              ${{ secrets.E2E_DEMO_SLUG }}
+          E2E_DEMO_EMAIL:             ${{ secrets.E2E_DEMO_EMAIL }}
+          E2E_DEMO_PASSWORD:          ${{ secrets.E2E_DEMO_PASSWORD }}
+          E2E_SUPABASE_URL:           ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY:      ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

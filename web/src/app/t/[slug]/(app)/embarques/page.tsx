@@ -44,6 +44,7 @@ export default async function Embarques({
   });
 
   const today = new Date().toISOString().split("T")[0];
+  // eslint-disable-next-line react-hooks/purity -- Server Component, renders once server-side
   const threeDaysFromNow = new Date(Date.now() + THREE_DAYS_MS).toISOString().split("T")[0];
 
   const tabs = [
@@ -84,6 +85,7 @@ export default async function Embarques({
               eta: string | null; updated_at: string;
             }>).map((r) => {
               const isTerminal = TERMINAL_STAGES.has(r.stage_key as never);
+              // eslint-disable-next-line react-hooks/purity -- Server Component, renders once server-side
               const isStopped = !isTerminal && (Date.now() - new Date(r.updated_at).getTime()) > THREE_DAYS_MS;
               const etaOverdue = r.eta && r.eta < today && !isTerminal;
               const etaSoon = r.eta && r.eta >= today && r.eta <= threeDaysFromNow && !isTerminal;
